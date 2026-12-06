@@ -594,6 +594,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
             </div>
           </div>
           <label class="check" for="ikKeep"><input type="checkbox" id="ikKeep" checked> Keep hands and feet level</label>
+          <label class="check" for="boneVis"><input type="checkbox" id="boneVis" checked> Show bone wireframes</label>
           <div class="qa">
             <button class="btn small quiet" id="btnUnpinAll" type="button">Unpin all</button>
             <button class="btn small" id="btnResetPose" type="button">Reset pose</button>
@@ -2175,6 +2176,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   function visRebuild(item) {
     if (!V.ok) return;
     if (P.vis) { V.scene.remove(P.vis); P.markers.forEach(function (m) { m.material.dispose(); }); if (P.lineGeo) P.lineGeo.dispose(); P.vis = null; P.markers = []; }
+    if (P.bones) { V.scene.remove(P.bones); P.bones.children.forEach(function (c) { c.geometry.dispose(); c.material.dispose(); }); P.bones = null; }
     var rig = item && item.rig; if (!rig || !rig.joints.length) return;
     if (!P.sphereGeo) P.sphereGeo = new THREE.SphereGeometry(1, 14, 10);
     P.vis = new THREE.Group(); P.vis.renderOrder = 999;
@@ -2187,10 +2189,52 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     var lines = new THREE.LineSegments(P.lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9 }));
     lines.renderOrder = 999; lines.frustumCulled = false; P.lines = lines; P.vis.add(lines);
     V.scene.add(P.vis);
+    /* bone wireframes: one small diamond per bone, between its joint and its parent. They are not raycast, so picking
+       still goes to the joint markers and the model. Opacity is 20% for the nearest bones, fading to 10% for the farthest. */
+    P.bones = new THREE.Group(); P.bones.renderOrder = 998;
+    rig.joints.forEach(function (j) {
+      if (j.parent == null) return;
+      var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(24 * 3), 3));
+      var bm = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9ff3dd, transparent: true, opacity: 0.2, depthTest: false }));
+      bm.raycast = function () {}; bm.frustumCulled = false; bm.renderOrder = 998; bm.userData = { jid: j.id, pid: j.parent };
+      P.bones.add(bm);
+    });
+    P.bones.visible = false; V.scene.add(P.bones);
+  }
+  function boneWiresOn() { var c = document.getElementById("boneVis"); return !c || c.checked; }
+  /* the wireframe of each bone is rebuilt from its joint positions every frame and faded by distance from the camera */
+  function updateBones(pos, cam) {
+    var on = boneWiresOn(), dMin = Infinity, dMax = -Infinity, list = P.bones.children;
+    P.bones.visible = on; if (P.lines) P.lines.visible = !on;
+    if (!on) return;
+    list.forEach(function (bm) {
+      var a = pos[bm.userData.pid], b = pos[bm.userData.jid]; if (!a || !b) return;
+      var d = cam.distanceTo(a.clone().add(b).multiplyScalar(0.5)); if (d < dMin) dMin = d; if (d > dMax) dMax = d;
+    });
+    var span = dMax - dMin, tmp = new THREE.Vector3(), u = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    list.forEach(function (bm) {
+      var a = pos[bm.userData.pid], b = pos[bm.userData.jid]; if (!a || !b) { bm.visible = false; return; }
+      bm.visible = true;
+      var L = a.distanceTo(b); if (L < 1e-9) { bm.visible = false; return; }
+      u.copy(b).sub(a).divideScalar(L);
+      tmp.set(0, 1, 0); if (Math.abs(u.y) > 0.9) tmp.set(1, 0, 0);
+      e1.crossVectors(u, tmp).normalize(); e2.crossVectors(u, e1);
+      var r = 0.12 * L, mids = [], k, ang;
+      var c0 = a.clone().addScaledVector(u, 0.2 * L);
+      for (k = 0; k < 4; k++) { ang = k * Math.PI / 2; mids.push(c0.clone().addScaledVector(e1, r * Math.cos(ang)).addScaledVector(e2, r * Math.sin(ang))); }
+      var arr = bm.geometry.attributes.position.array, n = 0;
+      function put(p) { arr[n++] = p.x; arr[n++] = p.y; arr[n++] = p.z; }
+      for (k = 0; k < 4; k++) { put(a); put(mids[k]); }                       // base to ring
+      for (k = 0; k < 4; k++) { put(mids[k]); put(mids[(k + 1) % 4]); }       // ring
+      for (k = 0; k < 4; k++) { put(mids[k]); put(b); }                       // ring to tip
+      bm.geometry.attributes.position.needsUpdate = true; bm.geometry.setDrawRange(0, 24);
+      var d = cam.distanceTo(a.clone().add(b).multiplyScalar(0.5)), t = span > 1e-9 ? Math.min(1, Math.max(0, (d - dMin) / span)) : 0;
+      bm.material.opacity = 0.2 - 0.1 * t;
+    });
   }
   function visUpdate() {
     var item = state.selected, rig = item && item.rig; gvUpdate(item);
-    if (state.tab !== "pose" || !P.show || !item || !item.root) { if (P.vis) P.vis.visible = false; if (P.gz && P.gz.group) P.gz.group.visible = false; return; }
+    if (state.tab !== "pose" || !P.show || !item || !item.root) { if (P.vis) P.vis.visible = false; if (P.bones) P.bones.visible = false; if (P.gz && P.gz.group) P.gz.group.visible = false; return; }
     if (P.dirty) { P.dirty = false; visRebuild(item); }
     if (!P.vis || !rig) { if (P.gz.group) P.gz.group.visible = false; return; }
     P.vis.visible = true; item.root.updateMatrixWorld(true);
@@ -2213,7 +2257,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       if (j.parent == null || !pos[j.parent]) return;
       var a = pos[j.parent], b = pos[j.id]; arr[k++] = a.x; arr[k++] = a.y; arr[k++] = a.z; arr[k++] = b.x; arr[k++] = b.y; arr[k++] = b.z;
     });
-    P.lineGeo.attributes.position.needsUpdate = true; gzUpdate(item, rig, pos);
+    P.lineGeo.attributes.position.needsUpdate = true; if (P.bones) updateBones(pos, cam); gzUpdate(item, rig, pos);
   }
   function ndc(e) {
     var r = $("#vp").getBoundingClientRect();
