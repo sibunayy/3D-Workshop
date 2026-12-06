@@ -1,4 +1,43 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+/* ---------- v14: icon rail, pills, floating options panel ---------- */
+.dock { width: auto; display: grid; gap: 4px; padding: 6px; }
+.dock hr { margin: 2px 6px; }
+.dock .btn.ibtn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; position: relative; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--mat-ink); border-color: transparent; }
+.dock .btn.ibtn[aria-pressed="true"] { background: var(--tape); color: var(--tape-ink); }
+.dock .btn.ibtn[disabled] { opacity: 0.35; }
+.dock .btn.ibtn svg { display: block; }
+.toolseg { display: grid; gap: 4px; }
+.badge { position: absolute; right: 1px; bottom: 1px; font-size: 9px; font-weight: 800; line-height: 12px; padding: 0 3px; border-radius: 4px; background: var(--tape); color: var(--tape-ink); font-variant-numeric: tabular-nums; pointer-events: none; }
+#btnChain .badge { background: var(--mat-ink); color: var(--mat); }
+#btnInput .ic { display: none; }
+#btnInput[data-mode="pen"] .ic-pen, #btnInput[data-mode="touch"] .ic-touch { display: inline-flex; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pills button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 600; cursor: pointer; }
+.pills button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.qa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qa .btn { width: 100%; }
+/* options float over the mat as a frosted panel, so the 3D view stays visible around it */
+.app[data-step="4"].opts .side {
+  --panel: rgba(16, 26, 23, 0.72); --panel-2: rgba(255, 255, 255, 0.08); --ink: #e8f3ef; --muted: #a9bbb4; --line: rgba(255, 255, 255, 0.14);
+  display: flex; position: fixed; z-index: 20; top: calc(var(--top) + 12px); right: 12px; left: auto; bottom: auto;
+  width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - var(--top) - 88px); border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(16, 26, 23, 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); color: var(--ink); overflow: hidden;
+}
+.app[data-step="4"][data-hand="left"].opts .side { right: auto; left: 12px; }
+.app[data-step="4"].opts .side .ghead h2 { font-size: 17px; }
+.app[data-step="4"].opts .side .panes { padding: 14px; gap: 14px; }
+.app[data-step="4"].opts .side .group { padding-top: 12px; gap: 10px; }
+.app[data-step="4"].opts .side .btn { color: var(--ink); }
+.app[data-step="4"].opts .side .btn.go { color: var(--tape-ink); }
+.app[data-step="4"].opts .side .btn.quiet { background: transparent; }
+.app[data-step="4"].opts .side .check { font-size: 15px; min-height: 40px; }
+.app[data-step="4"].opts .side .hint { font-size: 13px; }
+@media (max-width: 899px) {
+  .app[data-step="4"].opts .side, .app[data-step="4"][data-hand="left"].opts .side { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: none; height: 62dvh; border-radius: 16px 16px 0 0; }
+}
+</style></head><body>
 <title>GLB Bench</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -495,12 +534,11 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
             <button class="btn" id="btnPlace" type="button">Place joints only</button>
             <button class="btn quiet" id="btnClearRig" type="button">Remove skeleton</button>
           </div>
-          <p class="hint">Stylised or unusual shape? <button class="linkbtn" type="button" data-rigm="guide">Mark key points instead</button>.</p>
-          <p class="hint">Stand the model up first. Add skeleton reads the shape of the model, places the joints and connects the skin. To fix it, use the tools on the mat: Move drags a joint, Add taps in a new one, Delete removes one. The skin reconnects when you go to Pose.</p>
+          <p class="hint">Odd shape? <button class="linkbtn" type="button" data-rigm="guide">Mark key points</button></p>
         </div>
         <div class="group" id="guideGroup">
           <h3>Mark key points</h3>
-          <p class="hint">Tap the model on each key point. Skip any point the character does not have, such as a neck, elbows or legs. The app builds the skeleton from your marks, using the skeleton type you chose above.</p>
+          <p class="hint">Tap each point. Skip any the character lacks.</p>
           <button class="btn small quiet" type="button" id="btnShowFront2">Show the Front view</button>
           <label class="check" for="guideSym"><input type="checkbox" id="guideSym" checked> Mark one side and copy it to the other</label>
           <div class="btns">
@@ -513,7 +551,6 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
         <div class="group sustep">
           <h3 class="sutitle"><i>3</i>Check the joints</h3>
           <p class="hint" id="toolHint"></p>
-          <p class="hint">Delete joints with Delete on the mat, or select one in the list. Add joints with Add: tap a joint to choose where the new one attaches, then tap the model. Tap the middle of a bone to split it.</p>
           <label class="check" for="symEdit"><input type="checkbox" id="symEdit" checked> Mirror edits to the other side</label>
           <p class="hint" id="mirrorInfo"></p>
           <label class="check" for="rigSnap"><input type="checkbox" id="rigSnap" checked> New joints go to the middle of the body part</label>
@@ -531,9 +568,12 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
         </div>
         <div class="group sustep">
           <h3 class="sutitle"><i>4</i>Connect the skin <span class="chip" id="suSkinChip">Not connected</span></h3>
-          <label class="fl" for="skinSharp">How the skin bends at joints
-            <select id="skinSharp"><option value="2">Soft</option><option value="4" selected>Balanced</option><option value="8">Firm</option></select>
-          </label>
+          <div class="fl"><span>Skin at joints</span>
+            <select id="skinSharp" hidden><option value="2">Soft</option><option value="4" selected>Balanced</option><option value="8">Firm</option></select>
+            <div class="pills" data-pills="skinSharp">
+              <button type="button" data-val="2">Soft</button><button type="button" data-val="4" aria-pressed="true">Balanced</button><button type="button" data-val="8">Firm</button>
+            </div>
+          </div>
           <div class="btns">
             <button class="btn go" id="btnBind" type="button">Connect skin</button>
             <button class="btn" id="btnUnbind" type="button">Edit joints</button>
@@ -544,42 +584,41 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 
       <!-- 4 Pose -->
       <section class="pane" id="step4" aria-label="Pose options" hidden>
-        <div class="ghead"><h2>Pose options</h2><button class="btn small" id="btnOptsDone" type="button">Done</button></div>
-        <div class="note need" id="poseNeed" hidden><p>This model has no skeleton yet. Posing needs one.</p><button class="btn go" id="btnGoRig" type="button">Set it up</button></div>
+        <div class="ghead"><h2>Pose</h2><button class="btn small" id="btnOptsDone" type="button">Done</button></div>
+        <div class="note need" id="poseNeed" hidden><p>No skeleton yet.</p><button class="btn go" id="btnGoRig" type="button">Set it up</button></div>
         <div class="group">
-          <h3>Drag to pose</h3>
-          <p class="hint">Drag a joint on the mat. The bones above it bend to follow. Drag the root joint to move the whole body. Tap a joint to select it; tap a crowded spot to choose the joint by name.</p>
-          <label class="fl" for="ikChain">Bones that follow a drag
-            <select id="ikChain"><option value="auto" selected>Automatic: up to where the limb joins</option><option value="1">1, turn one bone</option><option value="2">2, an arm or a leg</option><option value="3">3</option><option value="5">5, spine, neck or tail</option></select>
-          </label>
-          <label class="check" for="ikKeep"><input type="checkbox" id="ikKeep" checked> The dragged joint keeps its rotation, so hands and feet stay level</label>
-          <div class="btns">
-            <button class="btn small quiet" id="btnUnpinAll" type="button">Unpin all</button>
-            <button class="btn small" id="btnResetPose" type="button">Reset whole pose</button>
+          <div class="fl"><span>Bones that follow a drag</span>
+            <select id="ikChain" hidden><option value="auto" selected>Automatic</option><option value="1">1</option><option value="2">Arm or leg (2)</option><option value="3">3</option><option value="5">Spine (5)</option></select>
+            <div class="pills" data-pills="ikChain">
+              <button type="button" data-val="auto" aria-pressed="true">Auto</button><button type="button" data-val="1">1</button><button type="button" data-val="2">2</button><button type="button" data-val="3">3</button><button type="button" data-val="5">5</button>
+            </div>
           </div>
-          <p class="hint" id="pinInfo">Pin feet or hands so they stay put while you drag the hips or the body.</p>
+          <label class="check" for="ikKeep"><input type="checkbox" id="ikKeep" checked> Keep hands and feet level</label>
+          <div class="qa">
+            <button class="btn small quiet" id="btnUnpinAll" type="button">Unpin all</button>
+            <button class="btn small" id="btnResetPose" type="button">Reset pose</button>
+          </div>
+          <p class="hint" id="pinInfo">Pin a joint to hold it still.</p>
         </div>
         <div class="group">
-          <h3>Keep the pose</h3>
           <label class="check" for="optPose"><input type="checkbox" id="optPose" checked> Export this pose</label>
-          <button class="btn small" id="btnSavePose" type="button">Save pose as a 1-second animation</button>
+          <button class="btn small" id="btnSavePose" type="button">Save as 1-second animation</button>
         </div>
-        <details class="group fold" id="ctlPanel" open>
-          <summary>Controls for your device</summary>
-          <label class="fl" for="ctlProfile">Device
+        <details class="group fold" id="ctlPanel">
+          <summary>Controls</summary>
+          <label class="fl" for="ctlProfile">Input
             <select id="ctlProfile">
-              <option value="auto">Auto (recommended)</option>
+              <option value="auto">Auto</option>
               <option value="mouse">Mouse and keyboard</option>
               <option value="trackpad">Trackpad</option>
-              <option value="tablet">Touch only (fingers pose joints)</option>
-              <option value="pencil">Pen + touch (pen poses, fingers move the camera)</option>
+              <option value="tablet">Touch only</option>
+              <option value="pencil">Pen + touch</option>
             </select>
           </label>
           <p class="hint" id="ctlHelp"></p>
-          <div class="fl"><span>Pencil hand. The tool strip sits on the other side, under your free hand.</span>
-            <div class="face2" role="group" aria-label="Pencil hand">
-              <button class="btn small" type="button" data-hand="right" aria-pressed="true">Right hand</button>
-              <button class="btn small" type="button" data-hand="left" aria-pressed="false">Left hand</button>
+          <div class="fl"><span>Pencil hand</span>
+            <div class="pills" data-pills="hand">
+              <button type="button" data-hand="right" aria-pressed="true">Right</button><button type="button" data-hand="left" aria-pressed="false">Left</button>
             </div>
           </div>
           <div class="sl wide"><label for="ctlGrab">Joint grab size</label><input type="range" id="ctlGrab" min="16" max="70" step="2"><output id="ctlGrabV"></output></div>
@@ -640,22 +679,23 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       </div>
     </div>
     <div class="dock glass" id="edtools" hidden>
-      <button class="btn" id="btnUndoVp" type="button" disabled>Undo</button>
-      <button class="btn" id="btnRedoVp" type="button" disabled>Redo</button>
-      <button class="btn" id="btnInput" type="button" aria-label="Input: pen and touch. Tap to switch to touch only.">Pen<br>+ touch</button>
+      <button class="btn ibtn" id="btnUndoVp" type="button" disabled aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="btn ibtn" id="btnRedoVp" type="button" disabled aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <button class="btn ibtn" id="btnInput" type="button" data-mode="pen" aria-label="Input: pen and touch. Tap to switch to touch only." title="Input: pen and touch">
+        <span class="ic ic-pen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="ic ic-touch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10"/><path d="M12 10V4a1.5 1.5 0 0 1 3 0v6"/><path d="M15 10V6.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.6L4.4 14a1.5 1.5 0 0 1 2.4-1.8L9 14"/></svg></span>
+      </button>
       <hr>
-      <div id="toolSeg" style="display:grid;gap:6px">
-        <button class="btn" type="button" data-tool="pose" aria-pressed="false">Pose</button>
-        <button class="btn" type="button" data-tool="select" aria-pressed="true">Select</button>
-        <button class="btn" type="button" data-tool="add" aria-pressed="false">Add</button>
-        <button class="btn" type="button" data-tool="move" aria-pressed="false">Move</button>
-        <button class="btn" type="button" data-tool="del" aria-pressed="false">Delete</button>
+      <div id="toolSeg" class="toolseg">
+        <button class="btn ibtn" type="button" data-tool="pose" aria-pressed="false" aria-label="Pose" title="Pose"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 8v6M8 10l4 2 4-2M12 14l-3 6M12 14l3 6"/></svg></button>
+        <button class="btn ibtn" type="button" data-tool="select" aria-pressed="true" aria-label="Select and move joints" title="Select and move joints"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z"/></svg></button>
+        <button class="btn ibtn" type="button" data-tool="add" aria-pressed="false" aria-label="Add joint" title="Add joint"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
+        <button class="btn ibtn" type="button" data-tool="del" aria-pressed="false" aria-label="Delete joint" title="Delete joint"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
       </div>
-      <button class="btn" id="btnChain" type="button" aria-label="Bones that follow a drag. Tap to change.">Bones<br>Auto</button>
-      <button class="btn" id="btnPinVp" type="button" aria-pressed="false" hidden>Pin</button>
-      <button class="btn" id="btnGizmo" type="button" aria-pressed="false">Gizmo</button>
+      <button class="btn ibtn" id="btnChain" type="button" aria-label="Bones that follow a drag. Tap to change." title="Bones that follow a drag"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 8l8 8"/></svg><span class="badge" id="chainBadge">Auto</span></button>
+      <button class="btn ibtn" id="btnPinVp" type="button" aria-pressed="false" aria-label="Pin joint" title="Pin joint" hidden>Pin</button>
+      <button class="btn ibtn" id="btnGizmo" type="button" aria-pressed="false" aria-label="Gizmo" title="Gizmo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12V4M12 12l7 4M12 12l-7 4"/><circle cx="12" cy="4" r="0.8"/></svg></button>
       <hr class="poseonly">
-      <button class="btn" id="btnPoseOpts" type="button" aria-expanded="false">Options</button>
+      <button class="btn ibtn" id="btnPoseOpts" type="button" aria-expanded="false" aria-label="Pose options" title="Pose options"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
     </div>
     <div class="jchip glass" id="jchip" hidden>
       <div class="jchead">
@@ -1346,9 +1386,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   var P = { tool: "select", down: null, drag: null, vis: null, markers: [], lineGeo: null, dirty: true, show: true, rc: new THREE.Raycaster(), tmp: new THREE.Vector3(), sphereGeo: null };
   var TOOL_HINT = {
     pose: "Drag a joint to pose it. The bones above it bend to follow. Pin a joint to keep it in place.",
-    select: "Tap a joint in the 3D view or in the list to select it.",
+    select: "Tap a joint to select it. Drag a joint to move it.",
     add: "Tap a joint to attach to it, then tap the model to add a joint. Tap the middle of a bone to split it.",
-    move: "Drag a joint in the 3D view to move it. Drag empty space to orbit.",
     del: "Tap a joint to delete it. The joints below it attach to its parent."
   };
   function rigOf(item) {
@@ -1563,32 +1602,117 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     return out;
   }
 
-  /* --- skin weights --- */
-  function computeSkin(posAttr, segs, p, eps2) {
-    var n = posAttr.count, J = segs.length, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4);
+  /* --- skin weights ---
+     Distances are walked over the surface (geodesic), not straight through space, so a jaw that hangs
+     over the shoulder is far from the arm bones even when it is close to them in 3D.
+     1. weld coincident positions (OBJ meshes are not indexed) and build an edge graph over all meshes,
+     2. seed each bone on the surface vertices closest to points along it,
+     3. multi-source Dijkstra per bone, 4. islands with no seed fall back to straight-line distance,
+     5. keep up to 4 bones within 1.8x the nearest, drop weights under 0.04, renormalise. */
+  function segDist2(x, y, z, s) {
+    var ex = s[3], ey = s[4], ez = s[5], px = x - s[0], py = y - s[1], pz = z - s[2], l2 = ex * ex + ey * ey + ez * ez;
+    var t = l2 > 0 ? (px * ex + py * ey + pz * ez) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    var dx = px - t * ex, dy = py - t * ey, dz = pz - t * ez; return dx * dx + dy * dy + dz * dz;
+  }
+  function computeSkin(geoms, segs, p, eps2, diag) {
+    var J = segs.length, q = Math.max(diag, 1e-9) * 1e-5;
     var flat = segs.map(function (list) { return list.map(function (s) { return [s[0].x, s[0].y, s[0].z, s[1].x - s[0].x, s[1].y - s[0].y, s[1].z - s[0].z]; }); });
-    var bi = [0, 0, 0, 0], bd = [0, 0, 0, 0], half = -p / 2;
-    for (var i = 0; i < n; i++) {
-      var x = posAttr.getX(i), y = posAttr.getY(i), z = posAttr.getZ(i);
-      bd[0] = bd[1] = bd[2] = bd[3] = Infinity; bi[0] = bi[1] = bi[2] = bi[3] = -1;
-      for (var j = 0; j < J; j++) {
-        var best = Infinity, L = flat[j];
-        for (var k = 0; k < L.length; k++) {
-          var s = L[k], ex = s[3], ey = s[4], ez = s[5], px = x - s[0], py = y - s[1], pz = z - s[2], l2 = ex * ex + ey * ey + ez * ez;
-          var t = l2 > 0 ? (px * ex + py * ey + pz * ez) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-          var dx = px - t * ex, dy = py - t * ey, dz = pz - t * ez, dd = dx * dx + dy * dy + dz * dz;
-          if (dd < best) best = dd;
-        }
-        if (best < bd[3]) {
-          var q = 3; while (q > 0 && best < bd[q - 1]) { bd[q] = bd[q - 1]; bi[q] = bi[q - 1]; q--; }
-          bd[q] = best; bi[q] = j;
-        }
+    function boneDist(x, y, z, j) { var L = flat[j], best = Infinity; for (var k = 0; k < L.length; k++) { var d = segDist2(x, y, z, L[k]); if (d < best) best = d; } return Math.sqrt(best); }
+    /* 1. weld */
+    var keyMap = new Map(), maps = [], P = [], M = 0;
+    geoms.forEach(function (g) {
+      var pos = g.attributes.position, n = pos.count, m = new Int32Array(n);
+      for (var i = 0; i < n; i++) {
+        var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), key = Math.round(x / q) + "," + Math.round(y / q) + "," + Math.round(z / q), id = keyMap.get(key);
+        if (id === undefined) { id = M++; keyMap.set(key, id); P.push(x, y, z); }
+        m[i] = id;
       }
-      var sum = 0, ww = [0, 0, 0, 0];
-      for (var m = 0; m < 4; m++) { if (bi[m] >= 0) { ww[m] = Math.pow(bd[m] + eps2, half); sum += ww[m]; } }
-      for (var m2 = 0; m2 < 4; m2++) { idx[i * 4 + m2] = bi[m2] >= 0 ? bi[m2] : 0; w[i * 4 + m2] = sum > 0 ? ww[m2] / sum : 0; }
+      maps.push(m);
+    });
+    keyMap = null;
+    /* edges, as a compressed adjacency list */
+    var ea = [], eb = [];
+    geoms.forEach(function (g, gi) {
+      var m = maps[gi], idx = g.index, n = idx ? idx.count : g.attributes.position.count;
+      for (var t = 0; t + 2 < n; t += 3) {
+        var a = m[idx ? idx.getX(t) : t], b = m[idx ? idx.getX(t + 1) : t + 1], c = m[idx ? idx.getX(t + 2) : t + 2];
+        if (a !== b) { ea.push(a); eb.push(b); } if (b !== c) { ea.push(b); eb.push(c); } if (c !== a) { ea.push(c); eb.push(a); }
+      }
+    });
+    var deg = new Int32Array(M + 1), E = ea.length;
+    for (var e = 0; e < E; e++) { deg[ea[e] + 1]++; deg[eb[e] + 1]++; }
+    for (var v = 0; v < M; v++) deg[v + 1] += deg[v];
+    var adj = new Int32Array(2 * E), aw = new Float32Array(2 * E), fill = deg.slice(0, M);
+    for (e = 0; e < E; e++) {
+      var u0 = ea[e], u1 = eb[e], dx = P[u0 * 3] - P[u1 * 3], dy = P[u0 * 3 + 1] - P[u1 * 3 + 1], dz = P[u0 * 3 + 2] - P[u1 * 3 + 2], len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      adj[fill[u0]] = u1; aw[fill[u0]++] = len; adj[fill[u1]] = u0; aw[fill[u1]++] = len;
     }
-    return { idx: idx, w: w };
+    ea = eb = null;
+    /* islands (union-find over edges) */
+    var par = new Int32Array(M); for (v = 0; v < M; v++) par[v] = v;
+    function find(x) { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; }
+    for (v = 0; v < M; v++) for (var k2 = deg[v]; k2 < deg[v + 1]; k2++) { var ra = find(v), rb = find(adj[k2]); if (ra !== rb) par[ra] = rb; }
+    /* 2. seeds: for points along each bone, the nearest surface vertex and any within 15% of that distance */
+    var seeds = [], seeded = new Uint8Array(M);
+    for (var j = 0; j < J; j++) {
+      var S = new Map();
+      flat[j].forEach(function (s) {
+        for (var st = 0; st <= 4; st++) {
+          var f = st / 4, sx = s[0] + f * s[3], sy = s[1] + f * s[4], sz = s[2] + f * s[5], r2 = Infinity, w;
+          for (w = 0; w < M; w++) { var ddx = P[w * 3] - sx, ddy = P[w * 3 + 1] - sy, ddz = P[w * 3 + 2] - sz, dd = ddx * ddx + ddy * ddy + ddz * ddz; if (dd < r2) r2 = dd; }
+          var lim = r2 * 1.3225 + 1e-12;
+          for (w = 0; w < M; w++) { var ex2 = P[w * 3] - sx, ey2 = P[w * 3 + 1] - sy, ez2 = P[w * 3 + 2] - sz; if (ex2 * ex2 + ey2 * ey2 + ez2 * ez2 <= lim && !S.has(w)) S.set(w, boneDist(P[w * 3], P[w * 3 + 1], P[w * 3 + 2], j)); }
+        }
+      });
+      seeds.push(S); S.forEach(function (d, w) { seeded[find(w)] = 1; });
+    }
+    /* 3. multi-source Dijkstra per bone, keeping each vertex's 4 nearest bones */
+    var tb = new Int32Array(M * 4).fill(-1), td = new Float32Array(M * 4).fill(Infinity), dist = new Float32Array(M), done = new Uint8Array(M), eps = diag * 0.002;
+    var hN = new Int32Array(Math.max(16, 2 * E + M)), hD = new Float32Array(hN.length), hs = 0;
+    function push(n, d) {
+      var i = hs++; while (i > 0) { var pi = (i - 1) >> 1; if (hD[pi] <= d) break; hN[i] = hN[pi]; hD[i] = hD[pi]; i = pi; }
+      hN[i] = n; hD[i] = d;
+    }
+    function pop() {
+      var n = hN[0], ln = hN[--hs], ld = hD[hs], i = 0;
+      while (true) { var c = 2 * i + 1; if (c >= hs) break; if (c + 1 < hs && hD[c + 1] < hD[c]) c++; if (hD[c] >= ld) break; hN[i] = hN[c]; hD[i] = hD[c]; i = c; }
+      hN[i] = ln; hD[i] = ld; return n;
+    }
+    function keep(w, d, jj) {
+      var o = w * 4; if (d >= td[o + 3]) return;
+      var qq = 3; while (qq > 0 && d < td[o + qq - 1]) { td[o + qq] = td[o + qq - 1]; tb[o + qq] = tb[o + qq - 1]; qq--; }
+      td[o + qq] = d; tb[o + qq] = jj;
+    }
+    for (j = 0; j < J; j++) {
+      dist.fill(Infinity); done.fill(0); hs = 0;
+      seeds[j].forEach(function (d, w) { if (d < dist[w]) { dist[w] = d; push(w, d); } });
+      while (hs) {
+        var hd = hD[0], u = pop(); if (done[u] || hd > dist[u]) continue; done[u] = 1;
+        keep(u, hd, j);
+        if (hd > 1.8 * td[u * 4] + eps) continue; /* this bone is already too far here to matter further on */
+        for (var k = deg[u]; k < deg[u + 1]; k++) { var nb = adj[k], nd = hd + aw[k]; if (nd < dist[nb]) { dist[nb] = nd; push(nb, nd); } }
+      }
+    }
+    /* 4. unseeded islands, and anything left unreached: straight-line distance */
+    for (v = 0; v < M; v++) {
+      if (seeded[find(v)] && td[v * 4] < Infinity) continue;
+      for (k = 0; k < 4; k++) { td[v * 4 + k] = Infinity; tb[v * 4 + k] = -1; }
+      for (j = 0; j < J; j++) keep(v, boneDist(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], j), j);
+    }
+    /* 5. weights per welded vertex, then copied out to every mesh vertex */
+    var WI = new Uint16Array(M * 4), WW = new Float32Array(M * 4), half = -p / 2, ww = [0, 0, 0, 0];
+    for (v = 0; v < M; v++) {
+      var o = v * 4, d0 = td[o], cut = 1.8 * d0 + eps, sum = 0, m2;
+      for (m2 = 0; m2 < 4; m2++) { ww[m2] = tb[o + m2] >= 0 && td[o + m2] <= cut ? Math.pow(td[o + m2] * td[o + m2] + eps2, half) : 0; sum += ww[m2]; }
+      var sum2 = 0; for (m2 = 0; m2 < 4; m2++) { if (sum > 0 && ww[m2] / sum < 0.04) ww[m2] = 0; sum2 += ww[m2]; }
+      if (!(sum2 > 0)) { ww[0] = 1; sum2 = 1; }
+      for (m2 = 0; m2 < 4; m2++) { WI[o + m2] = tb[o + m2] >= 0 ? tb[o + m2] : 0; WW[o + m2] = ww[m2] / sum2; }
+    }
+    return maps.map(function (m) {
+      var n = m.length, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4);
+      for (var i = 0; i < n; i++) for (var c = 0; c < 4; c++) { idx[i * 4 + c] = WI[m[i] * 4 + c]; w[i * 4 + c] = WW[m[i] * 4 + c]; }
+      return { idx: idx, w: w };
+    });
   }
 
   /* --- bind and unbind --- */
@@ -1609,9 +1733,10 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       else segs[i].push([W[i], W[i].clone()]);
     });
     var box = new THREE.Box3().setFromObject(root), diag = box.getSize(new THREE.Vector3()).length(), eps2 = Math.pow(diag * 0.002, 2), pw = parseFloat($("#skinSharp").value) || 4;
-    var list = ms.map(function (m) {
-      var g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld);
-      var r = computeSkin(g.attributes.position, segs, pw, eps2);
+    var geoms = ms.map(function (m) { var g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld); return g; });
+    var skins = computeSkin(geoms, segs, pw, eps2, diag);
+    var list = ms.map(function (m, mi) {
+      var g = geoms[mi], r = skins[mi];
       g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(r.idx, 4)); g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(r.w, 4));
       var sm = new THREE.SkinnedMesh(g, m.material); sm.name = m.name || "Mesh"; sm.frustumCulled = false;
       return { sm: sm, orig: m, parent: m.parent };
@@ -2071,12 +2196,19 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     P.vis.visible = true; item.root.updateMatrixWorld(true);
     var pos = {}, arr = P.lineGeo.attributes.position.array, k = 0, v = new THREE.Vector3(), cam = V.camera.position;
     rig.joints.forEach(function (j) { pos[j.id] = (j.bone ? j.bone.getWorldPosition(new THREE.Vector3()) : j.pos.clone().applyMatrix4(item.root.matrixWorld)); });
+    /* nearer joints stay crisp, farther and back-side joints fade; with a joint selected, the others step back */
+    var dMin = Infinity, dMax = 0, hasSel = rig.sel != null && !!jGet(rig, rig.sel);
+    rig.joints.forEach(function (j) { var d = cam.distanceTo(pos[j.id]); if (d < dMin) dMin = d; if (d > dMax) dMax = d; });
+    var span = dMax - dMin;
     P.markers.forEach(function (m) {
       var j = jGet(rig, m.userData.jid); if (!j) return;
-      m.position.copy(pos[j.id]); var sel = rig.sel === j.id, pin = !!(rig.pins && rig.pins[j.id]);
-      m.scale.setScalar(cam.distanceTo(m.position) * (sel ? 0.021 : pin ? 0.018 : 0.014) * ctlMarker());
+      m.position.copy(pos[j.id]); var sel = rig.sel === j.id, pin = !!(rig.pins && rig.pins[j.id]), d = cam.distanceTo(m.position);
+      m.scale.setScalar(d * (sel ? 0.021 : pin ? 0.018 : 0.014) * ctlMarker());
       m.material.color.set(sel ? 0xffb020 : pin ? 0xff5a5f : 0x1fb59c);
+      var near = span > 1e-9 ? 1 - 0.65 * (d - dMin) / span : 1;
+      m.material.opacity = sel ? 1 : !hasSel ? near : pin ? Math.max(0.65 * near, 0.45) : Math.max(0.25 * near, 0.14);
     });
+    if (P.lines) P.lines.material.opacity = hasSel ? 0.28 : 0.65;
     rig.joints.forEach(function (j) {
       if (j.parent == null || !pos[j.parent]) return;
       var a = pos[j.parent], b = pos[j.id]; arr[k++] = a.x; arr[k++] = a.y; arr[k++] = a.z; arr[k++] = b.x; arr[k++] = b.y; arr[k++] = b.z;
@@ -2112,7 +2244,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     var ms = $("#poseModel"); ms.textContent = "";
     state.items.forEach(function (it) { ms.appendChild(el("option", { value: String(it.id), text: it.name })); });
     if (item) ms.value = String(item.id);
-    var note = !item ? "Add a model in Models first." : !item.root ? "Reading the model…" : rig.existing ? "This model came with a skeleton, so it is ready to pose. Rigging tools are off." : rig.bound ? "Ready to pose. To fix a joint, use Move, Add and Delete on the mat." : rig.joints.length ? rig.joints.length + " joints placed. The skin connects when you start posing." : "Stand the model up, then add a skeleton. You only do this once per model.";
+    var note = !item ? "Add a model first." : !item.root ? "Reading…" : rig.existing ? "Has its own skeleton. Ready to pose." : rig.bound ? "Ready to pose." : rig.joints.length ? rig.joints.length + " joints placed. Skin connects when you start posing." : "Stand it up, then add a skeleton.";
     $("#poseNote").textContent = note;
     var ready = !!(item && item.root), locked = !ready || rig.existing;
     ["btnAutoRig", "btnPlace", "btnClearRig"].forEach(function (id) { $("#" + id).disabled = !ready || rig.existing; });
@@ -2122,7 +2254,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     var pins = rig ? pinsOf(rig) : {}, np = Object.keys(pins).length, pinned = !!(sel && pins[sel.id]);
     $("#btnPin").disabled = !sel || !sel.bone; $("#btnUnpinAll").disabled = !np;
     $("#btnPinVp").setAttribute("aria-pressed", String(pinned)); $("#btnPinVp").disabled = !sel || !sel.bone;
-    $("#pinInfo").textContent = np ? np + " joint" + (np === 1 ? " is" : "s are") + " pinned: " + Object.keys(pins).map(function (k) { var pj = jGet(rig, +k); return pj ? pj.name : ""; }).join(", ") + "." : "Pin feet or hands so they stay put while you drag the hips or the body.";
+    $("#pinInfo").textContent = np ? np + " pinned: " + Object.keys(pins).map(function (k) { var pj = jGet(rig, +k); return pj ? pj.name : ""; }).join(", ") : "Pin a joint to hold it still.";
     var cpj = sel ? counterpart(item, sel) : null; $("#mirrorInfo").textContent = sel ? (cpj ? "Mirrored with " + cpj.name + "." : "No matching joint on the other side.") : "";
     $("#btnBind").disabled = !ready || rig.bound || !rig.joints.length; $("#btnUnbind").disabled = !ready || !rig.bound || rig.existing;
     $("#skinInfo").textContent = !ready ? "" : rig.bound ? rig.joints.length + " bones are connected to the skin." : rig.joints.length ? rig.joints.length + " joints placed. The skin connects when you go to Pose, or choose Connect skin." : "No joints yet.";
@@ -2166,7 +2298,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       autoPlace(it); if (await bindSkin(it)) { setTool("pose"); toast("Skeleton added with " + it.rig.joints.length + " bones. Check the joints, then choose Start posing."); }
       renderPose(); render();
     });
-    $("#btnPlace").addEventListener("click", function () { var it = state.selected; if (!it || !it.root) return; if (specialTpl(it)) return; if (it.rig && it.rig.bound) unbindSkin(it); pushUndo(it); autoPlace(it); setTool("move"); renderPose(); toast("Joints placed. Drag them to adjust, then bind the skin."); });
+    $("#btnPlace").addEventListener("click", function () { var it = state.selected; if (!it || !it.root) return; if (specialTpl(it)) return; if (it.rig && it.rig.bound) unbindSkin(it); pushUndo(it); autoPlace(it); setTool("select"); renderPose(); toast("Joints placed. Drag them to adjust, then bind the skin."); });
     $("#btnClearRig").addEventListener("click", function () { var it = state.selected; if (!it || !it.rig) return; if (it.rig.bound) unbindSkin(it); it.rig.joints = []; it.rig.sel = null; touch(it); renderPose(); render(); });
     $("#btnBind").addEventListener("click", async function () { var it = state.selected; if (it && await bindSkin(it)) { setTool("pose"); toast("Skin connected. Choose Start posing, then drag a joint."); renderPose(); render(); } });
     $("#btnUnbind").addEventListener("click", function () { var it = state.selected; if (it) { unbindSkin(it); renderPose(); render(); if (it.root) showSelected(); } });
@@ -2209,6 +2341,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     });
     $("#optPose").addEventListener("change", function (e) { state.opts.pose = e.target.checked; store("pose", e.target.checked ? "1" : "0"); invalidate(); });
     $("#ikChain").addEventListener("change", function () { store("chain", $("#ikChain").value); renderChain(); });
+    wirePills();
     (function () { var c = load("chain"); if (c && CHAIN.some(function (x) { return x[0] === c; })) $("#ikChain").value = c; renderChain(); })();
     $("#btnChain").addEventListener("click", function () {
       var v = $("#ikChain").value, i = 0; CHAIN.forEach(function (x, k) { if (x[0] === v) i = k; });
@@ -2633,8 +2766,9 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   }
   function renderInput() {
     var b = $("#btnInput"); if (!b) return; var touch = touchPoses();
-    b.textContent = ""; b.appendChild(document.createTextNode(touch ? "Touch" : "Pen")); b.appendChild(el("br")); b.appendChild(document.createTextNode(touch ? "only" : "+ touch"));
-    b.setAttribute("aria-label", touch ? "Input: touch only. Fingers place and pose joints. Tap to switch to pen and touch." : "Input: pen and touch. The pen places and poses joints, fingers move the camera. Tap to switch to touch only.");
+    b.setAttribute("data-mode", touch ? "touch" : "pen");
+    var t = touch ? "Input: touch only. Tap to switch to pen and touch." : "Input: pen and touch. Tap to switch to touch only.";
+    b.setAttribute("aria-label", t); b.setAttribute("title", touch ? "Touch only" : "Pen + touch");
   }
   function wireCtl() {
     $("#btnInput").addEventListener("click", function () {
@@ -2743,7 +2877,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
         P.drag.pushed = true;
       } else if (id != null) {
         j = jGet(rig, id);
-        if (P.tool === "move" && !rig.existing) {
+        if (P.tool === "select" && !rig.existing) {
           rig.sel = id; if (!rig.bound) pushUndo(item);
           P.drag = { id: id, kind: "joint", pushed: !rig.bound, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(V.camera.getWorldDirection(new THREE.Vector3()), jointWorld(item, j)) };
         } else if (P.tool === "pose" && rig.bound && j.bone) {
@@ -2878,7 +3012,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       else if (k === "p" && !$("#toolSeg [data-tool=pose]").disabled) setTool("pose");
       else if (k === "s") setTool("select");
       else if (k === "a" && !$("#toolSeg [data-tool=add]").disabled) setTool("add");
-      else if (k === "m" && !$("#toolSeg [data-tool=move]").disabled) setTool("move");
+      else if (k === "m") setTool("select");
       else if ((k === "delete" || k === "backspace") && rig && state.step === 3 && rig.sel != null) deleteSel(it);
       else if (k === "d" && state.step === 3) setTool("del");
       else if (k === "n" && state.step === 4) togglePin(it);
@@ -2973,10 +3107,25 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     if (on && narrow()) $("#app").setAttribute("data-sheet", "half");
     resize();
   }
-  var CHAIN = [["auto", "Auto"], ["1", "1"], ["2", "Arm/leg"], ["3", "3"], ["5", "Spine"]];
+  var CHAIN = [["auto", "Auto"], ["1", "1"], ["2", "2"], ["3", "3"], ["5", "5"]];
   function renderChain() {
     var v = $("#ikChain").value, c = CHAIN.filter(function (x) { return x[0] === v; })[0] || CHAIN[0];
-    var b = $("#btnChain"); b.textContent = ""; b.appendChild(document.createTextNode("Bones")); b.appendChild(el("br")); b.appendChild(document.createTextNode(c[1]));
+    $("#chainBadge").textContent = v === "auto" ? "Auto" : v;
+    syncPills("ikChain"); syncPills("skinSharp");
+  }
+  /* one-tap pills that drive a hidden <select> and fire its change event */
+  function syncPills(id) {
+    var sel = $("#" + id), box = document.querySelector('[data-pills="' + id + '"]'); if (!sel || !box) return;
+    box.querySelectorAll("button[data-val]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-val") === sel.value)); });
+  }
+  function wirePills() {
+    document.querySelectorAll('[data-pills] button[data-val]').forEach(function (b) {
+      b.addEventListener("click", function () {
+        var id = b.parentNode.getAttribute("data-pills"), sel = $("#" + id); if (!sel) return;
+        sel.value = b.getAttribute("data-val"); sel.dispatchEvent(new Event("change")); syncPills(id);
+      });
+    });
+    syncPills("ikChain"); syncPills("skinSharp");
   }
   function applyHand() {
     var h = ctl.hand === "left" ? "left" : "right"; $("#app").setAttribute("data-hand", h);
@@ -3042,9 +3191,9 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     for (var i = 1; i <= 5; i++) $("#step" + i).hidden = i !== n;
     var pose = n === 3 || n === 4; state.tab = pose ? "pose" : "convert";
     $("#edtools").hidden = !pose; $("#toggleJoints").hidden = !pose; $("#poseHud").hidden = !pose; $("#gzmode").hidden = !(pose && P.gz.on);
-    document.querySelectorAll("#toolSeg .btn").forEach(function (b) { var t = b.getAttribute("data-tool"); b.hidden = n === 4 ? (t === "add" || t === "move" || t === "del") : t === "pose"; });
+    document.querySelectorAll("#toolSeg .btn").forEach(function (b) { var t = b.getAttribute("data-tool"); b.hidden = n === 4 ? (t === "add" || t === "del") : t === "pose"; });
     $("#btnPinVp").hidden = true; $("#btnGoExport").setAttribute("aria-pressed", String(n === 5));
-    if (n === 4 && (P.tool === "add" || P.tool === "move" || P.tool === "del")) setTool("select");
+    if (n === 4 && (P.tool === "add" || P.tool === "del")) setTool("select");
     var it4 = state.selected, r4 = it4 && it4.rig;
     if (n === 4 && r4 && it4.root && !r4.bound && !r4.existing && r4.joints.length) {
       bindSkin(it4).then(function (ok) { if (ok) { renderPose(); render(); if (!$("#toolSeg [data-tool=pose]").disabled) setTool("pose"); toast("Skin connected. Drag a joint to pose."); } });
@@ -3150,7 +3299,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
   }
 
-  initViewer(); state.V = V; state.P = P; wireTapGestures(); wireSearch(); wireLinkImport(); wirePose(); wireCube(); wireGuides(); buildOrient(); wireSteps();
+  initViewer(); state.V = V; state.P = P; state.computeSkin = computeSkin; wireTapGestures(); wireSearch(); wireLinkImport(); wirePose(); wireCube(); wireGuides(); buildOrient(); wireSteps();
   render(); showSelected();
   loadExample();
   try {
