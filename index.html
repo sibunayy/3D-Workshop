@@ -257,7 +257,7 @@ body.dragging, body.dragging * { -webkit-user-select: none !important; user-sele
 .app[data-hand="left"] .dock { left: auto; right: 12px; top: auto; bottom: 70px; transform: none; max-height: calc(100% - 220px); }
 .app[data-step="4"] #toolSeg { display: none !important; }
 .app:not([data-step="4"]) #btnChain, .app:not([data-step="4"]) #btnPoseOpts, .app:not([data-step="4"]) .dock hr.poseonly { display: none; }
-#btnChain { line-height: 1.15; font-size: 13px; }
+#btnChain, #btnInput { line-height: 1.15; font-size: 13px; }
 #btnPoseOpts[aria-expanded="true"] { background: var(--mat-ink); color: var(--mat); }
 .app[data-hand="left"] .posehud, .app[data-hand="left"] .gzbar { left: 24px; }
 .posehud { left: 130px; }
@@ -274,6 +274,7 @@ body.dragging, body.dragging * { -webkit-user-select: none !important; user-sele
 .poseempty { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100% - 48px)); padding: 18px; display: grid; gap: 10px; justify-items: start; }
 .poseempty b { font-size: 19px; } .poseempty p { font-size: 15px; opacity: 0.9; }
 #view.guiding .jchip { display: none; }
+#view.guiding #toolSeg, #view.guiding #btnGizmo, #view.guiding .dock hr { display: none !important; }
 @media (max-width: 899px) {
   .app[data-step="4"] .side { display: none; }
   .app[data-step="4"].opts .side { display: flex; position: fixed; left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 62dvh; border-left: 0; }
@@ -570,8 +571,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
               <option value="auto">Auto (recommended)</option>
               <option value="mouse">Mouse and keyboard</option>
               <option value="trackpad">Trackpad</option>
-              <option value="tablet">Tablet, fingers only</option>
-              <option value="pencil">Tablet with Apple Pencil or stylus</option>
+              <option value="tablet">Touch only (fingers pose joints)</option>
+              <option value="pencil">Pen + touch (pen poses, fingers move the camera)</option>
             </select>
           </label>
           <p class="hint" id="ctlHelp"></p>
@@ -641,6 +642,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     <div class="dock glass" id="edtools" hidden>
       <button class="btn" id="btnUndoVp" type="button" disabled>Undo</button>
       <button class="btn" id="btnRedoVp" type="button" disabled>Redo</button>
+      <button class="btn" id="btnInput" type="button" aria-label="Input: pen and touch. Tap to switch to touch only.">Pen<br>+ touch</button>
       <hr>
       <div id="toolSeg" style="display:grid;gap:6px">
         <button class="btn" type="button" data-tool="pose" aria-pressed="false">Pose</button>
@@ -1948,7 +1950,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   }
   function syncDock() {
     var item = state.selected, g = item && item.rig && item.rig.guide, guiding = !!(g && g.on && !item.rig.bound && state.step === 3);
-    $("#edtools").hidden = !(state.tab === "pose") || guiding;
+    $("#edtools").hidden = !(state.tab === "pose");
     $("#poseHud").hidden = state.tab !== "pose" || guiding;
   }
 
@@ -2155,7 +2157,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   function wirePose() {
     document.querySelectorAll("#toolSeg .btn").forEach(function (b) { b.addEventListener("click", function () { setTool(b.getAttribute("data-tool")); }); });
     setTool("select");
-    var cv = $("#vp"); cv.addEventListener("pointerdown", onDown, true); cv.addEventListener("pointermove", onMove); cv.addEventListener("pointerup", onUp); cv.addEventListener("pointercancel", function (e) { document.body.classList.remove("dragging"); P.ptrs.delete(e.pointerId); P.down = null; cancelDrag(); });
+    var cv = $("#vp"); $("#view").addEventListener("pointerdown", function (e) { if (e.target === cv) onDown(e); }, true); cv.addEventListener("pointermove", onMove); cv.addEventListener("pointerup", onUp); cv.addEventListener("pointercancel", function (e) { document.body.classList.remove("dragging"); P.ptrs.delete(e.pointerId); P.down = null; cancelDrag(); });
     $("#poseModel").addEventListener("change", function (e) { var it = state.items.filter(function (i) { return String(i.id) === e.target.value; })[0]; if (it) selectItem(it); });
     $("#btnAutoRig").addEventListener("click", async function () {
       var it = state.selected; if (!it || !it.root) return;
@@ -2627,9 +2629,18 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     [["Grab", ctlGrab(), "px"], ["Marker", ctlMarker(), "×"], ["Rotate", ctl.rotate, "×"], ["Zoom", ctl.zoom, "×"]].forEach(function (r) {
       var s = $("#ctl" + r[0]); s.value = r[1]; $("#ctl" + r[0] + "V").textContent = (r[0] === "Grab" ? Math.round(r[1]) : (+r[1]).toFixed(1)) + r[2];
     });
-    renderModeChip();
+    renderModeChip(); renderInput();
+  }
+  function renderInput() {
+    var b = $("#btnInput"); if (!b) return; var touch = touchPoses();
+    b.textContent = ""; b.appendChild(document.createTextNode(touch ? "Touch" : "Pen")); b.appendChild(el("br")); b.appendChild(document.createTextNode(touch ? "only" : "+ touch"));
+    b.setAttribute("aria-label", touch ? "Input: touch only. Fingers place and pose joints. Tap to switch to pen and touch." : "Input: pen and touch. The pen places and poses joints, fingers move the camera. Tap to switch to touch only.");
   }
   function wireCtl() {
+    $("#btnInput").addEventListener("click", function () {
+      ctl.profile = touchPoses() ? "pencil" : "tablet"; ctl.grab = 0; ctl.marker = 0; saveCtl(); applyCtl(); renderCtl();
+      toast(ctl.profile === "tablet" ? "Touch only: fingers tap and drag joints. One finger on empty space turns the view, two fingers pan and zoom." : "Pen + touch: the pen places and poses joints. Fingers only move the camera.");
+    });
     loadCtl(); applyCtl(); renderCtl(); applyHand();
     document.querySelectorAll("button[data-hand]").forEach(function (b) { b.addEventListener("click", function () { ctl.hand = b.getAttribute("data-hand"); saveCtl(); applyHand(); }); });
     $("#ctlProfile").addEventListener("change", function (e) { ctl.profile = e.target.value; ctl.grab = 0; ctl.marker = 0; saveCtl(); renderCtl(); toast("Controls set for: " + e.target.options[e.target.selectedIndex].text); });
@@ -2977,7 +2988,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   }
   function renderModeChip() {
     var c = $("#modeChip"); if (!c) return; var p = ctl.profile;
-    var t = p === "pencil" || (p === "auto" && P.sawPen) ? "Pencil poses joints. Fingers move the camera." : p === "mouse" ? "Left-drag poses joints. Right-drag turns the view." : p === "trackpad" ? "Drag empty space to turn the view. Two-finger scroll pans." : "";
+    var t = p === "pencil" || (p === "auto" && P.sawPen) ? "Pencil poses joints. Fingers move the camera." : p === "tablet" ? "Touch only: fingers pose joints. Drag empty space to turn the view." : p === "mouse" ? "Left-drag poses joints. Right-drag turns the view." : p === "trackpad" ? "Drag empty space to turn the view. Two-finger scroll pans." : "";
     c.textContent = t; c.hidden = state.tab !== "pose" || !t;
   }
   async function saveFlow(items) {
