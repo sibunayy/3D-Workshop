@@ -449,10 +449,21 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
             <p class="hint">Some sites stop other websites from downloading their files. When a link import is blocked, the app tries again through this proxy: it adds the link, encoded, to the end of the prefix. Only use a proxy you trust. It is saved on this device.</p>
           </details>
         </div>
+        <div class="group" id="matGroup">
+          <h3>Material only</h3>
+          <p class="hint">Take the colours and textures from another file and put them on the selected model. The shape, skeleton and pose stay as they are.</p>
+          <div class="btns">
+            <button class="btn" id="btnMats" type="button">Choose a material file</button>
+            <button class="btn small quiet" id="btnMatsBack" type="button">Restore original materials</button>
+          </div>
+          <p class="hint" id="matInfo"></p>
+        </div>
+        <input type="file" id="inMats" accept=".glb,.gltf,.obj,.fbx,.dae,.zip" hidden>
         <div class="group">
           <div class="ghead"><h3>Models</h3><button class="btn small quiet" id="btnClear" type="button">Clear all</button></div>
           <ul class="list" id="models"></ul>
           <p class="hint">Reads FBX, DAE, OBJ with MTL, glTF, GLB, STL, PLY, 3DS, 3MF, AMF, KMZ and PCD. Archives: zip, tar, tar.gz, gz.</p>
+          <p class="hint">Blender .blend files are not read directly yet. In Blender, use File, Export, glTF 2.0 and import the .glb.</p>
         </div>
         <div class="group">
           <h3>Model check</h3>
@@ -815,10 +826,11 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   }
   function addFiles(list) {
     if (state.example && list.length) clearAll(true);
-    var m = 0, t = 0, a = 0, skip = 0;
+    var m = 0, t = 0, a = 0, skip = 0, blend = 0;
     list.forEach(function (entry) {
       var file = entry.file, path = entry.path || file.name, ext = extOf(file.name);
       if (file.name.charAt(0) === ".") { skip++; return; }
+      if (ext === "blend") { blend++; return; }
       var dup = function (a) { return a.some(function (x) { return x.path === path && x.file.size === file.size; }); };
       if (MODEL_EXT.indexOf(ext) >= 0) {
         if (dup(state.items)) return;
@@ -837,6 +849,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     rebuildIndex();
     if (state.items.length && !state.selected) selectItem(state.items[0]);
     render();
+    if (blend && !m && !t && !a) { toast("Blender .blend files cannot be read yet. In Blender, use File, Export, glTF 2.0, then import the .glb.", true); return; }
     toast("Added " + m + " model" + (m === 1 ? "" : "s") + " and " + t + " texture" + (t === 1 ? "" : "s") + (a ? ", " + a + " supporting file" + (a === 1 ? "" : "s") : "") + (skip ? ". Ignored " + skip + " other file" + (skip === 1 ? "" : "s") + "." : "."));
   }
   async function fromInput(input) {
@@ -845,6 +858,49 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     if (!arr.length) { toast("No files selected."); return; }
     arr = await expandZips(arr, 0);
     if (arr.length) addFiles(arr);
+  }
+  /* material only: put the materials of another file on the selected model. Geometry, skin and pose are not touched. */
+  function meshList(root) {
+    var out = []; root.traverse(function (o) { if ((o.isMesh || o.isSkinnedMesh) && o.material) out.push(o); }); return out;
+  }
+  function firstMat(o) { return Array.isArray(o.material) ? o.material[0] : o.material; }
+  async function applyMaterialsFrom(input) {
+    var arr = Array.prototype.map.call(input.files, function (f) { return { file: f, path: f.webkitRelativePath || f.name }; });
+    input.value = "";
+    if (!arr.length) { toast("No file selected."); return; }
+    var it = state.selected;
+    if (!it) { toast("Add and choose a model first."); return; }
+    arr = await expandZips(arr, 0);
+    var entry = arr.filter(function (e) { return MODEL_EXT.indexOf(extOf(e.file.name)) >= 0; })[0];
+    if (!entry) { toast("No model with materials in that file. Choose a GLB, glTF, OBJ, FBX or DAE file, or a zip that holds one."); return; }
+    var src = { id: -1, file: entry.file, path: entry.path, name: entry.file.name, ext: extOf(entry.file.name), status: "idle", root: null, rig: null, orient: newOrient(), hasSkel: false, outNote: "", stats: null, warnings: [], error: "", used: new Set(), clips: [], mtl: "" };
+    try {
+      toast("Reading materials from " + entry.file.name + "…"); await tick();
+      await prepare(src);
+      if (!it.root) await prepare(it);
+    } catch (err) { toast(err && err.message ? err.message : "Could not read that file."); return; }
+    var sm = meshList(src.root), tm = meshList(it.root), sameCount = sm.length === tm.length, cache = new Map(), applied = 0, backup = [];
+    tm.forEach(function (t, i) {
+      var before = t.material, name = firstMat(t).name, byName = name ? sm.filter(function (s) { return firstMat(s).name === name; })[0] : null;
+      backup.push(before);
+      var want = byName ? firstMat(byName) : sameCount ? firstMat(sm[i]) : null;
+      if (!want) return;
+      var nm = upgrade(want, cache);
+      t.material = Array.isArray(before) ? before.map(function () { return nm; }) : nm;
+      applied++;
+    });
+    if (!applied) { toast("The materials could not be matched. Use a file with the same number of meshes, or give the materials the same names."); return; }
+    if (!it.matBackup) it.matBackup = backup;
+    $("#matInfo").textContent = "Materials from " + src.name + " are on " + applied + " of " + tm.length + " mesh" + (tm.length === 1 ? "" : "es") + ".";
+    touch(it); render();
+    toast("Applied materials to " + applied + " of " + tm.length + " mesh" + (tm.length === 1 ? "" : "es") + ". Shape and skeleton are unchanged.");
+  }
+  function restoreMaterials() {
+    var it = state.selected;
+    if (!it || !it.matBackup || !it.root) { toast("No material change to undo on this model."); return; }
+    meshList(it.root).forEach(function (t, i) { if (it.matBackup[i] !== undefined) t.material = it.matBackup[i]; });
+    it.matBackup = null; $("#matInfo").textContent = "";
+    touch(it); render(); toast("Original materials restored.");
   }
   function readEntries(reader) {
     return new Promise(function (res, rej) { reader.readEntries(res, rej); });
@@ -1350,6 +1406,9 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   $("#inFiles").addEventListener("change", function (e) { fromInput(e.target); });
   $("#btnZip").addEventListener("click", function () { $("#inZip").click(); });
   $("#inZip").addEventListener("change", function (e) { fromInput(e.target); });
+  $("#btnMats").addEventListener("click", function () { $("#inMats").click(); });
+  $("#inMats").addEventListener("change", function (e) { applyMaterialsFrom(e.target); });
+  $("#btnMatsBack").addEventListener("click", restoreMaterials);
   $("#btnExample").addEventListener("click", loadExample);
   $("#btnClear").addEventListener("click", function () { clearAll(false); });
   $("#btnAll").addEventListener("click", convertAll);
@@ -3026,7 +3085,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     var n = name.toLowerCase(); if (/\.tar\.gz$|\.tgz$/.test(n)) return "tgz";
     var e = extOf(n); return ARCH.indexOf(e) >= 0 ? e : "";
   }
-  function wanted(name) { var e = extOf(name); return MODEL_EXT.indexOf(e) >= 0 || ASSET_EXT.indexOf(e) >= 0 || TEX_EXT.indexOf(e) >= 0 || !!archiveKind(name); }
+  function wanted(name) { var e = extOf(name); return MODEL_EXT.indexOf(e) >= 0 || e === "blend" || ASSET_EXT.indexOf(e) >= 0 || TEX_EXT.indexOf(e) >= 0 || !!archiveKind(name); }
   function junk(name) { return /\/$/.test(name) || /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|\._)/.test(name); }
   function parseTar(u8) {
     var out = [], off = 0, dec = new TextDecoder(), longName = "";
