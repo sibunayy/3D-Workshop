@@ -355,6 +355,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   .dock .btn { flex: 1 0 auto; min-width: 64px; }
   .dock hr { border-top: 0; border-left: 1px solid color-mix(in srgb, var(--mat-ink) 25%, transparent); margin: 4px 2px; align-self: stretch; }
   #btnUndoVp, #btnRedoVp { display: none; }
+  .uvcanvas { display: block; width: 100%; max-width: 260px; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 10px; background: var(--vp-bg); margin: 6px 0 10px; }
   #toolSeg { display: flex !important; gap: 4px !important; flex: 0 0 auto; }
   .dock { align-items: center; }
   .viewbar { left: 12px; right: 12px; justify-content: space-between; flex-wrap: nowrap; }
@@ -457,6 +458,26 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
         <div class="group">
           <h3>Model check</h3>
           <div class="report" id="report"></div>
+        </div>
+        <div class="group" id="uvGroup" hidden>
+          <h3>UV map</h3>
+          <canvas id="uvCanvas" class="uvcanvas" width="256" height="256" role="img" aria-label="UV layout of the selected model"></canvas>
+          <p class="hint" id="uvInfo"></p>
+          <p class="note" id="uvBound" hidden>The skin is connected, so UVs are locked. Use Edit joints in Set up to disconnect it, then change UVs.</p>
+          <label class="fl" for="uvMethod">Making UVs for meshes that have none
+            <select id="uvMethod"><option value="box">Box projection (quick)</option><option value="pack">One island per face (no overlap)</option></select>
+          </label>
+          <div class="btns">
+            <button class="btn" id="btnUVMake" type="button" disabled>Make missing UVs</button>
+            <button class="btn" id="btnUVWrap" type="button" disabled>Wrap into 0–1</button>
+            <button class="btn" id="btnUVFit" type="button" disabled>Fit into 0–1</button>
+            <button class="btn" id="btnUVRepack" type="button" disabled>Repack without overlap</button>
+          </div>
+          <div class="btns">
+            <button class="btn small quiet" id="btnUVUndo" type="button" disabled>Undo UV change</button>
+            <button class="btn small quiet" id="btnUVReset" type="button" disabled>Reset UVs</button>
+          </div>
+          <p class="hint">Wrap keeps the texture repeating. Fit squeezes every UV into one square. Repack gives each face its own piece of the square, so nothing overlaps, at the cost of a bigger file. Red lines in the preview leave the square, orange lines have no area.</p>
         </div>
         <details class="group fold">
           <summary>Textures</summary>
@@ -1254,6 +1275,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     $("#hudName").textContent = it.name;
     var s = it.stats;
     $("#hudInfo").textContent = s ? fmtNum(s.tris) + " triangles, " + s.dim.map(function (n) { return n.toFixed(n < 10 ? 2 : 1); }).join(" × ") + " m" : (it.status === "error" ? "Read failed" : "Reading…");
+    if (it) it.uvStat = null;
     renderReport(); renderOrient(); refreshHist(); P.dirty = true; if (state.tab === "pose") renderPose();
   }
 
@@ -1300,6 +1322,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     renderReport();
   }
   function renderReport() {
+    renderUV();
     var r = $("#report"); r.textContent = ""; var it = state.selected;
     if (!it) { r.appendChild(el("span", { text: "Select a model to see its report." })); return; }
     if (it.status === "error") { r.appendChild(el("span", { class: "e", text: it.error })); return; }
@@ -1313,6 +1336,277 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     if (!it.warnings.length) ul.appendChild(el("li", { class: "ok", text: "No warnings." }));
     r.appendChild(ul);
   }
+
+  /* ---------- UV map: check, fix, undo ---------- */
+  var UV_EPS = 1e-4, UV_G = 256, UV_HIST = 8, UV_MAX_RASTER = 400000, UV_MAX_DRAW = 60000;
+  var UV_OWN = null, UV_HIT = null;
+  function uvTris(g) { return g.index ? g.index.count / 3 : g.attributes.position.count / 3; }
+  function uvCorner(g, t, k) { return g.index ? g.index.array[t * 3 + k] : t * 3 + k; }
+  function uvOK(g) { var a = g.attributes.uv; return !!a && a.itemSize === 2; }
+  function uvOut(v) { return v < -UV_EPS || v > 1 + UV_EPS; }
+  function uvBoundSkin(item) { return !!(item && item.rig && item.rig.bound && !item.rig.existing); }
+  /* meshes that can be edited: morph targets would stop matching the vertex count, so they are left alone */
+  function uvMeshList(item) {
+    return meshesOf(item.root).filter(function (m) { var ma = m.geometry.morphAttributes; return !(ma && Object.keys(ma).length); });
+  }
+  function uvPosIds(g) {
+    var pos = g.attributes.position, n = pos.count, ids = new Int32Array(n), map = new Map(), bb = new THREE.Box3().setFromBufferAttribute(pos);
+    var q = Math.max(bb.getSize(new THREE.Vector3()).length() * 1e-6, 1e-9);
+    for (var i = 0; i < n; i++) {
+      var key = Math.round(pos.getX(i) / q) + "," + Math.round(pos.getY(i) / q) + "," + Math.round(pos.getZ(i) / q), k = map.get(key);
+      if (k === undefined) { k = map.size; map.set(key, k); }
+      ids[i] = k;
+    }
+    return ids;
+  }
+  function uvAdj(ids, g, a, b) {
+    for (var i = 0; i < 3; i++) { var x = ids[uvCorner(g, a, i)]; for (var j = 0; j < 3; j++) if (x === ids[uvCorner(g, b, j)]) return true; }
+    return false;
+  }
+  function uvArea3(pos, a, b, c) {
+    var ux = pos.getX(b) - pos.getX(a), uy = pos.getY(b) - pos.getY(a), uz = pos.getZ(b) - pos.getZ(a);
+    var vx = pos.getX(c) - pos.getX(a), vy = pos.getY(c) - pos.getY(a), vz = pos.getZ(c) - pos.getZ(a);
+    var x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    return x * x + y * y + z * z;
+  }
+  /* Checks every mesh: no UVs, UVs outside 0-1, zero-area UV triangles, and UV islands that overlap (sampled on a 256 grid). */
+  function uvAnalyse(item) {
+    if (!UV_OWN) { UV_OWN = new Int32Array(UV_G * UV_G); UV_HIT = new Uint8Array(UV_G * UV_G); }
+    var res = { meshes: 0, noUV: 0, withUV: 0, oor: 0, degen: 0, cells: 0, overlapPct: 0, skipped: 0, noRaster: 0 };
+    var all = meshesOf(item.root), ms = uvMeshList(item);
+    res.meshes = ms.length; res.skipped = all.length - ms.length;
+    ms.forEach(function (m) {
+      var g = m.geometry;
+      if (!uvOK(g)) { res.noUV++; return; }
+      res.withUV++;
+      var T = uvTris(g), uv = g.attributes.uv, pos = g.attributes.position, raster = T <= UV_MAX_RASTER;
+      if (!raster) res.noRaster++;
+      var ids = raster ? uvPosIds(g) : null;
+      if (raster) { UV_OWN.fill(-1); UV_HIT.fill(0); }
+      for (var t = 0; t < T; t++) {
+        var c0 = uvCorner(g, t, 0), c1 = uvCorner(g, t, 1), c2 = uvCorner(g, t, 2);
+        var ax = uv.getX(c0), ay = uv.getY(c0), bx = uv.getX(c1), by = uv.getY(c1), cx = uv.getX(c2), cy = uv.getY(c2);
+        var outside = uvOut(ax) || uvOut(ay) || uvOut(bx) || uvOut(by) || uvOut(cx) || uvOut(cy);
+        var a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (outside) res.oor++;
+        if (Math.abs(a2) < 1e-10 && uvArea3(pos, c0, c1, c2) > 1e-20) res.degen++;
+        if (!raster || outside || Math.abs(a2) < 1e-12) continue;
+        var i0 = Math.max(0, Math.floor(Math.min(ax, bx, cx) * UV_G)), i1 = Math.min(UV_G - 1, Math.floor(Math.max(ax, bx, cx) * UV_G));
+        var j0 = Math.max(0, Math.floor(Math.min(ay, by, cy) * UV_G)), j1 = Math.min(UV_G - 1, Math.floor(Math.max(ay, by, cy) * UV_G));
+        for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) {
+          var px = (i + 0.5) / UV_G, py = (j + 0.5) / UV_G;
+          var w0 = (bx - px) * (cy - py) - (by - py) * (cx - px), w1 = (cx - px) * (ay - py) - (cy - py) * (ax - px), w2 = (ax - px) * (by - py) - (ay - py) * (bx - px);
+          if (!(a2 > 0 ? (w0 >= 0 && w1 >= 0 && w2 >= 0) : (w0 <= 0 && w1 <= 0 && w2 <= 0))) continue;
+          var id = j * UV_G + i, o = UV_OWN[id];
+          if (o < 0) UV_OWN[id] = t;
+          else if (o !== t && !UV_HIT[id] && !uvAdj(ids, g, o, t)) { UV_HIT[id] = 1; res.cells++; }
+        }
+      }
+    });
+    res.overlapPct = res.withUV ? res.cells / (UV_G * UV_G * res.withUV) * 100 : 0;
+    return res;
+  }
+  /* Snapshots and restores the geometry arrays, so every fix can be undone exactly. */
+  function uvSnapshot(item) {
+    return uvMeshList(item).map(function (m) {
+      var g = m.geometry, attrs = {};
+      Object.keys(g.attributes).forEach(function (k) { var a = g.attributes[k]; attrs[k] = { arr: a.array.slice(), size: a.itemSize, norm: a.normalized }; });
+      return { g: g, attrs: attrs, index: g.index ? g.index.array.slice() : null };
+    });
+  }
+  function uvRestore(snap) {
+    snap.forEach(function (e) {
+      var g = e.g;
+      Object.keys(g.attributes).forEach(function (k) { if (!e.attrs[k]) g.deleteAttribute(k); });
+      Object.keys(e.attrs).forEach(function (k) { var a = e.attrs[k]; g.setAttribute(k, new THREE.BufferAttribute(a.arr.slice(), a.size, a.norm)); });
+      g.setIndex(e.index ? new THREE.BufferAttribute(e.index.slice(), 1) : null);
+      g.boundingBox = null; g.boundingSphere = null;
+    });
+  }
+  /* Box projection: each vertex uses the axis its normal points along, and the three axes sit side by side in the square. */
+  function uvBox(g) {
+    var pos = g.attributes.position, n = pos.count, T = uvTris(g), nrm = new Float32Array(n * 3);
+    var bb = new THREE.Box3().setFromBufferAttribute(pos), s = bb.getSize(new THREE.Vector3());
+    var sz = [s.x || 1, s.y || 1, s.z || 1], mn = [bb.min.x, bb.min.y, bb.min.z];
+    var a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e2 = new THREE.Vector3(), fn = new THREE.Vector3();
+    for (var t = 0; t < T; t++) {
+      var tri = [uvCorner(g, t, 0), uvCorner(g, t, 1), uvCorner(g, t, 2)];
+      a.fromBufferAttribute(pos, tri[0]); b.fromBufferAttribute(pos, tri[1]); c.fromBufferAttribute(pos, tri[2]);
+      fn.subVectors(b, a).cross(e2.subVectors(c, a));
+      for (var k = 0; k < 3; k++) { nrm[tri[k] * 3] += fn.x; nrm[tri[k] * 3 + 1] += fn.y; nrm[tri[k] * 3 + 2] += fn.z; }
+    }
+    var uv = new Float32Array(n * 2), cl = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
+    for (var i = 0; i < n; i++) {
+      var x = nrm[i * 3], y = nrm[i * 3 + 1], z = nrm[i * 3 + 2], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+      var axis = (ax >= ay && ax >= az) ? 0 : (ay >= az ? 1 : 2), pair = axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1];
+      var p = [pos.getX(i) - mn[0], pos.getY(i) - mn[1], pos.getZ(i) - mn[2]];
+      var nu = cl(p[pair[0]] / sz[pair[0]]), nv = cl(p[pair[1]] / sz[pair[1]]);
+      uv[i * 2] = (axis + 0.02 + 0.96 * nu) / 3;
+      uv[i * 2 + 1] = 0.02 + 0.96 * nv;
+    }
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  }
+  /* One island per triangle, packed into a grid. Triangles chosen by want() are laid out again, the others keep their UVs.
+     The output is de-indexed (each triangle owns its corners), in the same triangle order, so material groups still match. */
+  function uvIslands(g, want) {
+    var T = uvTris(g), flag = new Uint8Array(T), M = 0, t;
+    for (t = 0; t < T; t++) if (want(t)) { flag[t] = 1; M++; }
+    var G = Math.max(1, Math.ceil(Math.sqrt(M))), cell = 1 / G, inner = cell * 0.84;
+    var pos = g.attributes.position, oldUV = uvOK(g) ? g.attributes.uv : null;
+    var names = Object.keys(g.attributes); if (names.indexOf("uv") < 0) names.push("uv");
+    var out = {}, sizes = {}, norms = {};
+    names.forEach(function (k) {
+      var a = g.attributes[k];
+      if (k === "uv") { sizes[k] = 2; norms[k] = false; out[k] = new Float32Array(T * 3 * 2); }
+      else { sizes[k] = a.itemSize; norms[k] = a.normalized; out[k] = new a.array.constructor(T * 3 * a.itemSize); }
+    });
+    var si = 0, P = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], X = new THREE.Vector3(), Y = new THREE.Vector3(), N = new THREE.Vector3(), E1 = new THREE.Vector3(), E2 = new THREE.Vector3();
+    for (t = 0; t < T; t++) {
+      var cs = [uvCorner(g, t, 0), uvCorner(g, t, 1), uvCorner(g, t, 2)];
+      var island = null;
+      if (flag[t]) {
+        var gx = si % G, gy = Math.floor(si / G), ccx = (gx + 0.5) * cell, ccy = (gy + 0.5) * cell; si++;
+        for (var q = 0; q < 3; q++) P[q].fromBufferAttribute(pos, cs[q]);
+        /* flatten the triangle into its own plane: P0 at the origin, P1 on the x axis */
+        var e1 = E1.subVectors(P[1], P[0]), L = e1.length(), X2 = [0, 0, 0], Y2 = [0, 0, 0];
+        if (L > 1e-12) {
+          X.copy(e1).divideScalar(L);
+          var e2 = E2.subVectors(P[2], P[0]);
+          N.copy(e1).cross(e2);
+          var nl = N.length();
+          if (nl > 1e-12) { N.divideScalar(nl); Y.copy(N).cross(X); } else Y.set(0, 1, 0);
+          X2 = [0, L, e2.dot(X)]; Y2 = [0, 0, e2.dot(Y)];
+        }
+        var minx = Math.min(X2[0], X2[1], X2[2]), maxx = Math.max(X2[0], X2[1], X2[2]), miny = Math.min(Y2[0], Y2[1], Y2[2]), maxy = Math.max(Y2[0], Y2[1], Y2[2]);
+        var m = Math.max(maxx - minx, maxy - miny), sc = m > 1e-12 ? inner / m : 0, mx = (minx + maxx) / 2, my = (miny + maxy) / 2;
+        island = [];
+        for (var r = 0; r < 3; r++) island.push([ccx + (X2[r] - mx) * sc, ccy + (Y2[r] - my) * sc]);
+      }
+      for (var c = 0; c < 3; c++) {
+        var src = cs[c], dst = t * 3 + c;
+        names.forEach(function (k) {
+          if (k === "uv") {
+            if (island) { out.uv[dst * 2] = island[c][0]; out.uv[dst * 2 + 1] = island[c][1]; }
+            else if (oldUV) { out.uv[dst * 2] = oldUV.getX(src); out.uv[dst * 2 + 1] = oldUV.getY(src); }
+            return;
+          }
+          var a = g.attributes[k], sz2 = a.itemSize;
+          for (var s = 0; s < sz2; s++) out[k][dst * sz2 + s] = a.array[src * sz2 + s];
+        });
+      }
+    }
+    names.forEach(function (k) { g.setAttribute(k, new THREE.BufferAttribute(out[k], sizes[k], norms[k])); });
+    g.setIndex(null);
+    g.boundingBox = null; g.boundingSphere = null;
+  }
+  function uvStart(item) {
+    if (!item.uv) item.uv = { hist: [], orig: null, dirty: false };
+    if (!item.uv.orig) item.uv.orig = uvSnapshot(item);
+    item.uv.dirty = true;
+    item.uv.hist.push(uvSnapshot(item)); if (item.uv.hist.length > UV_HIST) item.uv.hist.shift();
+  }
+  function uvDone(item, msg) { item.uvStat = null; touch(item); render(); toast(msg); }
+  function uvGuard(it) { return !!(it && it.root && !uvBoundSkin(it)); }
+  function uvMake(it) {
+    if (!uvGuard(it)) return;
+    var method = $("#uvMethod").value, todo = uvMeshList(it).filter(function (m) { return !uvOK(m.geometry); });
+    if (!todo.length) { toast("Every mesh already has UVs."); return; }
+    uvStart(it);
+    todo.forEach(function (m) { if (method === "box") uvBox(m.geometry); else uvIslands(m.geometry, function () { return true; }); });
+    uvDone(it, "Made UVs for " + todo.length + " mesh" + (todo.length === 1 ? "" : "es") + ".");
+  }
+  function uvWrap(it) {
+    if (!uvGuard(it)) return;
+    uvStart(it);
+    uvMeshList(it).forEach(function (m) {
+      var g = m.geometry; if (!uvOK(g)) return;
+      var a = g.attributes.uv, w = function (v) { var r = v - Math.floor(v); return r >= 1 ? 0 : r; };
+      for (var i = 0; i < a.count; i++) a.setXY(i, w(a.getX(i)), w(a.getY(i)));
+      a.needsUpdate = true;
+    });
+    uvDone(it, "UVs wrapped into 0–1. The texture repeats.");
+  }
+  function uvFit(it) {
+    if (!uvGuard(it)) return;
+    var ms = uvMeshList(it).filter(function (m) { return uvOK(m.geometry); }), mnU = Infinity, mnV = Infinity, mxU = -Infinity, mxV = -Infinity;
+    ms.forEach(function (m) { var a = m.geometry.attributes.uv; for (var i = 0; i < a.count; i++) { var u = a.getX(i), v = a.getY(i); if (u < mnU) mnU = u; if (u > mxU) mxU = u; if (v < mnV) mnV = v; if (v > mxV) mxV = v; } });
+    if (!ms.length) return;
+    uvStart(it);
+    var rng = Math.max(mxU - mnU, mxV - mnV), sc = rng > 0 ? 1 / rng : 1;
+    ms.forEach(function (m) { var a = m.geometry.attributes.uv; for (var i = 0; i < a.count; i++) a.setXY(i, (a.getX(i) - mnU) * sc, (a.getY(i) - mnV) * sc); a.needsUpdate = true; });
+    uvDone(it, "UVs fitted into 0–1, proportions kept.");
+  }
+  function uvRepack(it) {
+    if (!uvGuard(it)) return;
+    uvStart(it);
+    uvMeshList(it).forEach(function (m) { uvIslands(m.geometry, function () { return true; }); });
+    uvDone(it, "UVs repacked: one island per face, none overlapping.");
+  }
+  function uvUndo(it) {
+    if (!uvGuard(it) || !it.uv || !it.uv.hist.length) return;
+    uvRestore(it.uv.hist.pop());
+    uvDone(it, "Undone.");
+  }
+  function uvReset(it) {
+    if (!uvGuard(it) || !it.uv || !it.uv.orig) return;
+    uvRestore(it.uv.orig); it.uv.hist = []; it.uv.dirty = false;
+    uvDone(it, "UVs reset to the original.");
+  }
+  function renderUV() {
+    var grp = $("#uvGroup"), it = state.selected;
+    if (!grp) return;
+    if (!it || !it.root || it.status === "error") { grp.hidden = true; return; }
+    grp.hidden = false;
+    if (!it.uvStat) it.uvStat = uvAnalyse(it);
+    var s = it.uvStat, bound = uvBoundSkin(it), canUndo = !!(it.uv && it.uv.hist.length), canReset = !!(it.uv && it.uv.dirty);
+    var parts = [];
+    if (s.noUV) parts.push(s.noUV + " of " + s.meshes + " mesh" + (s.meshes === 1 ? " has" : "es have") + " no UVs, so its texture cannot be placed.");
+    if (s.oor) parts.push(s.oor + " triangle" + (s.oor === 1 ? " reaches" : "s reach") + " outside the 0–1 square.");
+    if (s.degen) parts.push(s.degen + " triangle" + (s.degen === 1 ? " has" : "s have") + " no area in UV space, so the texture is smeared there.");
+    if (s.overlapPct > 0) parts.push("About " + s.overlapPct.toFixed(1) + "% of the square is covered by overlapping faces.");
+    if (s.noRaster) parts.push("The overlap check skipped " + s.noRaster + " very large mesh" + (s.noRaster === 1 ? "" : "es") + ".");
+    if (s.skipped) parts.push(s.skipped + " mesh" + (s.skipped === 1 ? " with" : "es with") + " morph targets " + (s.skipped === 1 ? "is" : "are") + " left alone.");
+    if (!parts.length) parts.push("The UVs are complete, inside 0–1, and do not overlap.");
+    $("#uvInfo").textContent = parts.join(" ");
+    $("#uvBound").hidden = !bound;
+    $("#btnUVMake").disabled = bound || !s.noUV;
+    $("#btnUVWrap").disabled = bound || !s.oor;
+    $("#btnUVFit").disabled = bound || !s.oor;
+    $("#btnUVRepack").disabled = bound || !(s.overlapPct > 0 || s.degen > 0);
+    $("#btnUVUndo").disabled = bound || !canUndo;
+    $("#btnUVReset").disabled = bound || !canReset;
+    drawUV(it, s);
+  }
+  function drawUV(it, s) {
+    var c = $("#uvCanvas"); if (!c || !c.getContext || c._stat === s) return;
+    c._stat = s;
+    var ctx = c.getContext("2d"), W = c.width, H = c.height, ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#222";
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(128,128,128,0.7)"; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+    var ms = uvMeshList(it).filter(function (m) { return uvOK(m.geometry); }), total = 0;
+    ms.forEach(function (m) { total += uvTris(m.geometry); });
+    if (!ms.length) { ctx.fillStyle = ink; ctx.font = "13px sans-serif"; ctx.textAlign = "center"; ctx.fillText("No UVs yet", W / 2, H / 2); return; }
+    var stride = Math.max(1, Math.ceil(total / UV_MAX_DRAW)), seq = 0;
+    ctx.lineWidth = 0.6;
+    ms.forEach(function (m) {
+      var g = m.geometry, uv = g.attributes.uv, pos = g.attributes.position, T = uvTris(g);
+      for (var t = 0; t < T; t++) {
+        if ((seq++) % stride) continue;
+        var c0 = uvCorner(g, t, 0), c1 = uvCorner(g, t, 1), c2 = uvCorner(g, t, 2);
+        var ax = uv.getX(c0), ay = uv.getY(c0), bx = uv.getX(c1), by = uv.getY(c1), cx = uv.getX(c2), cy = uv.getY(c2);
+        var outside = uvOut(ax) || uvOut(ay) || uvOut(bx) || uvOut(by) || uvOut(cx) || uvOut(cy);
+        var degen = Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) < 1e-10;
+        ctx.strokeStyle = outside ? "#d64545" : degen ? "#e08a2c" : ink;
+        ctx.beginPath(); ctx.moveTo(ax * W, (1 - ay) * H); ctx.lineTo(bx * W, (1 - by) * H); ctx.lineTo(cx * W, (1 - cy) * H); ctx.closePath(); ctx.stroke();
+      }
+    });
+  }
+  $("#btnUVMake").addEventListener("click", function () { uvMake(state.selected); });
+  $("#btnUVWrap").addEventListener("click", function () { uvWrap(state.selected); });
+  $("#btnUVFit").addEventListener("click", function () { uvFit(state.selected); });
+  $("#btnUVRepack").addEventListener("click", function () { uvRepack(state.selected); });
+  $("#btnUVUndo").addEventListener("click", function () { uvUndo(state.selected); });
+  $("#btnUVReset").addEventListener("click", function () { uvReset(state.selected); });
 
   function clearAll(silent) {
     state.items.forEach(function (it) { if (it.root) it.root.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); });
