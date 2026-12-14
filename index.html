@@ -14,7 +14,22 @@
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .pills button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 600; cursor: pointer; }
 .pills button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.subh { margin: 14px 0 4px; font-size: 15px; }
+.prow { grid-template-columns: auto minmax(0, 1fr); }
+.prow select { grid-column: 1 / -1; min-height: 44px; font-size: 16px; }
+.prow .sub { grid-column: 1 / -1; font-size: 13px; opacity: .75; }
+.pdot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
 .qa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mrow { grid-template-columns: 56px minmax(0, 1fr) auto; }
+.mth { width: 56px; height: 56px; border-radius: 8px; overflow: hidden; }
+.mthumb { width: 100%; height: 100%; display: block; }
+.matedit { display: grid; gap: 12px; margin-top: 12px; padding: 12px; border-radius: var(--r-ctl); background: var(--panel-2); }
+.matedit .ghead h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtex { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; }
+.mtex .thumb { width: 96px; border-radius: 8px; overflow: hidden; }
+.tex.pickable { cursor: pointer; border: 2px solid transparent; }
+.tex.pickable:focus-visible, .tex.pickable:hover { border-color: var(--mat); }
+input[type="color"] { width: 64px; height: 44px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel-2); padding: 2px; }
 .qa .btn { width: 100%; }
 /* options float over the mat as a frosted panel, so the 3D view stays visible around it */
 .app[data-step="4"].opts .side {
@@ -333,6 +348,14 @@ body.dragging, body.dragging * { -webkit-user-select: none !important; user-sele
 #step3[data-mode="guide"] #autoGroup { display: none; }
 .tmr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .tmr .btn { text-decoration: none; color: inherit; }
+.sflist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0; padding: 0; list-style: none; }
+.sfcard { display: grid; gap: 4px; background: var(--panel-2); border-radius: var(--r-ctl); padding: 6px; min-width: 0; }
+.sfcard img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; background: #0003; }
+.sfcard .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfcard .sub { font-size: 12px; opacity: .75; }
+.sfcard .btns { display: flex; gap: 6px; }
+.sfcard .btn { flex: 1; min-height: 44px; text-align: center; text-decoration: none; color: inherit; }
+#sfCreditText { width: 100%; font-size: 12px; }
 .linkbtn { border: 0; background: transparent; padding: 10px 2px; min-height: 44px; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .check input { width: 28px; height: 28px; }
 .step small { font-size: 12px; }
@@ -378,6 +401,9 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/PLYLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/TDSLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/DRACOLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/meshopt_decoder.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/3MFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/KMZLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/AMFLoader.js"></script>
@@ -430,11 +456,32 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 
         <div class="group" id="tmrGroup">
           <h3>Find models online</h3>
+          <h4 class="subh">Sketchfab</h4>
+          <div class="tmr">
+            <input type="search" id="sfQ" class="field" placeholder="Search Sketchfab, for example Link or crate" aria-label="Search Sketchfab" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="search">
+            <button class="btn" id="sfGo" type="button">Search</button>
+          </div>
+          <p class="hint">Shows models that can be downloaded. Import puts one straight into the app. Check each model's licence before you share or sell what you make with it.</p>
+          <ul class="sflist" id="sfList"></ul>
+          <button class="btn small quiet" id="sfMore" type="button" hidden>Show more</button>
+          <details class="fold" id="sfKeyFold">
+            <summary>Sketchfab key</summary>
+            <label class="fl" for="sfToken">Your API token
+              <input type="password" id="sfToken" class="field" placeholder="Paste your Sketchfab API token" autocapitalize="off" autocomplete="off" spellcheck="false">
+            </label>
+            <p class="hint">Sketchfab only lets signed-in people download. Make a free account at sketchfab.com, open Settings, then Password &amp; API, and copy the API token here. It is saved on this device only.</p>
+          </details>
+          <div id="sfCredits" hidden>
+            <h4 class="subh">Credits for imported models</h4>
+            <textarea id="sfCreditText" class="field" rows="3" readonly></textarea>
+            <div class="btns"><button class="btn small" id="sfCopy" type="button">Copy credits</button><button class="btn small quiet" id="sfClear" type="button">Clear</button></div>
+          </div>
+          <h4 class="subh">The Models Resource</h4>
           <div class="tmr">
             <input type="search" id="tmrQ" class="field" placeholder="Search The Models Resource" aria-label="Search The Models Resource" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="search">
             <a class="btn" id="tmrGo" href="https://models.spriters-resource.com/" target="_blank" rel="noopener">Search</a>
           </div>
-          <p class="hint" id="tmrHint">Opens The Models Resource in a new tab. Copy the address of a model page and paste it below, or tap Download there and then use Choose files or a zip. On iPad the zip is in Files, in Downloads.</p>
+          <p class="hint" id="tmrHint">Searches The Models Resource in a new tab. That site does not let other apps download its files directly. Copy the address of a model page and paste it below, or tap Download there and then use Choose files or a zip. On iPad the zip is in Files, in Downloads.</p>
           <h3>Import from a link</h3>
           <div class="tmr">
             <input type="url" id="urlQ" class="field" placeholder="Paste a model page or a .zip link" aria-label="Link to a model page or a file" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
@@ -457,6 +504,13 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
         <div class="group">
           <h3>Model check</h3>
           <div class="report" id="report"></div>
+        </div>
+        <div class="group" id="matGroup" hidden>
+          <div class="ghead"><h3>Materials and textures</h3><button class="btn small quiet" id="btnChecker" type="button" aria-pressed="false">UV checker</button></div>
+          <p class="hint">Tap a material to replace, flip, move or resize its texture, or to fix see-through parts. UV checker shows how textures wrap: the word TOP should read upright.</p>
+          <ul class="list" id="matList"></ul>
+          <div class="matedit" id="matEdit" hidden></div>
+          <input type="file" id="inTex" accept="image/*,.tga" hidden>
         </div>
         <details class="group fold">
           <summary>Textures</summary>
@@ -579,6 +633,17 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
             <button class="btn" id="btnUnbind" type="button">Edit joints</button>
           </div>
           <p class="hint" id="skinInfo"></p>
+          <div id="partsBox" hidden>
+            <h4 class="subh">Separate pieces</h4>
+            <p class="hint">Pieces that are not joined to the body, like a backpack, hair or eyes. Auto keeps small pieces stiff, so they move with one joint instead of stretching. Change one if it moves wrong.</p>
+            <div class="fl"><span>Show on the model</span>
+              <div class="pills" data-wview>
+                <button type="button" data-val="off" aria-pressed="true">Normal</button><button type="button" data-val="parts">Pieces</button><button type="button" data-val="weights">Joint pull</button>
+              </div>
+            </div>
+            <ul class="list" id="partList"></ul>
+            <p class="hint" id="partMore"></p>
+          </div>
         </div>
       </section>
 
@@ -783,18 +848,52 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   function load(k) { try { return localStorage.getItem("glbbench-" + k); } catch (e) { return null; } }
 
   /* ---------- file intake ---------- */
+  /* Textures are matched by file name, then by name without extension (a .tga or .dds reference finds a .png),
+     then loosely (case, spaces, a _d or _diffuse ending). When several files share a name, the one nearest
+     the model in the folder tree wins, so two models in one zip that both use "body.png" each get their own. */
+  function alnum(x) { return x.toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  function texLoose(stem) { return alnum(stem.replace(/[_\-. ](d|c|diff|diffuse|albedo|base_?colou?r|colou?r|col|tex|texture)$/i, "")); }
   function rebuildIndex() {
-    state.byName.clear(); state.byStem.clear();
+    state.byName.clear(); state.byStem.clear(); state.byKey = new Map();
+    function put(map, k, t) { if (!k) return; if (!map.has(k)) map.set(k, []); if (map.get(k).indexOf(t) < 0) map.get(k).push(t); }
     state.texes.forEach(function (t) {
-      var n = t.name.toLowerCase();
-      if (!state.byName.has(n)) state.byName.set(n, t);
-      var s = stemOf(n);
-      if (!state.byStem.has(s)) state.byStem.set(s, t);
+      var n = t.name.toLowerCase(), st = stemOf(n);
+      put(state.byName, n, t); put(state.byStem, st, t); put(state.byKey, alnum(st), t); put(state.byKey, texLoose(st), t);
     });
   }
-  function findTexture(url) {
-    var b = baseOf(decodeSafe(url.split(/[?#]/)[0])).toLowerCase();
-    return state.byName.get(b) || state.byStem.get(stemOf(b)) || null;
+  function dirParts(p) { var a = String(p || "").replace(/\\/g, "/").toLowerCase().split("/"); a.pop(); return a.filter(Boolean); }
+  function nearestTex(list, item, ref) {
+    if (!list || !list.length) return null;
+    if (list.length === 1 || !item) return list[0];
+    var md = dirParts(item.path), rp = dirParts(ref), best = list[0], bs = -Infinity;
+    list.forEach(function (t) {
+      var td = dirParts(t.path), sh = 0;
+      while (sh < md.length && sh < td.length && md[sh] === td[sh]) sh++;
+      var sc = sh * 10 - Math.abs(td.length - md.length);
+      if (rp.length && td.length && rp[rp.length - 1] === td[td.length - 1]) sc += 5;
+      if (sc > bs) { bs = sc; best = t; }
+    });
+    return best;
+  }
+  function findTexture(url, item) {
+    var clean = decodeSafe(url.split(/[?#]/)[0]).replace(/\\/g, "/"), b = baseOf(clean).toLowerCase(), st = stemOf(b);
+    var list = state.byName.get(b) || state.byStem.get(st) || state.byKey.get(alnum(st)) || state.byKey.get(texLoose(st));
+    return nearestTex(list, item, clean);
+  }
+  /* TGA files are decoded once to PNG, so every loader reads them as ordinary images: a .tga reference can then
+     use a .png file and the other way round, thumbnails show, and the exporter writes them the right way up. */
+  async function decodeTgas() {
+    var todo = state.texes.filter(function (t) { return t.ext === "tga" && !t.png && !t.bad; });
+    for (var i = 0; i < todo.length; i++) {
+      var t = todo[i];
+      try {
+        var d = new THREE.TGALoader().parse(await t.file.arrayBuffer()), c = document.createElement("canvas");
+        c.width = d.width; c.height = d.height;
+        c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(d.data.buffer, d.data.byteOffset, d.width * d.height * 4), d.width, d.height), 0, 0);
+        t.png = await new Promise(function (r) { c.toBlob(r, "image/png"); });
+        if (t.url) { URL.revokeObjectURL(t.url); t.url = ""; }
+      } catch (e) { t.bad = true; }
+    }
   }
   function findAsset(url) {
     var b = baseOf(decodeSafe(url.split(/[?#]/)[0])).toLowerCase();
@@ -810,7 +909,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     return mtls.filter(function (a) { return stemOf(a.name).toLowerCase() === stem; })[0] || (mtls.length === 1 ? mtls[0] : null);
   }
   function texUrl(t) {
-    if (!t.url) t.url = URL.createObjectURL(t.file) + (t.ext === "tga" ? "#/" + t.name : "");
+    if (!t.url) t.url = URL.createObjectURL(t.png || t.file);
     return t.url;
   }
   function addFiles(list) {
@@ -913,10 +1012,15 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     if (cache.has(m)) return cache.get(m);
     var out = m;
     if (m.isMeshPhongMaterial || m.isMeshLambertMaterial) {
-      var p = { name: m.name, color: m.color.clone(), emissive: m.emissive.clone(), opacity: m.opacity, transparent: m.transparent, side: m.side, roughness: 0.8, metalness: 0 };
-      ["map", "emissiveMap", "normalMap", "aoMap", "alphaMap"].forEach(function (k) { if (m[k]) p[k] = m[k]; });
+      /* keep everything the PBR material can show: vertex colours, bump and light maps were dropped before */
+      var p = { name: m.name, color: m.color.clone(), emissive: m.emissive.clone(), emissiveIntensity: m.emissiveIntensity, opacity: m.opacity, transparent: m.transparent, side: m.side,
+        vertexColors: !!m.vertexColors, flatShading: !!m.flatShading, depthWrite: m.depthWrite, roughness: 0.8, metalness: 0 };
+      ["map", "emissiveMap", "normalMap", "aoMap", "alphaMap", "bumpMap", "lightMap", "displacementMap"].forEach(function (k) { if (m[k]) p[k] = m[k]; });
       out = new THREE.MeshStandardMaterial(p);
       if (m.normalScale) out.normalScale.copy(m.normalScale);
+      if (m.bumpMap) out.bumpScale = m.bumpScale;
+      if (m.lightMap) out.lightMapIntensity = m.lightMapIntensity;
+      if (m.aoMap) out.aoMapIntensity = m.aoMapIntensity;
       out.alphaTest = m.alphaTest;
     }
     cache.set(m, out); return out;
@@ -925,8 +1029,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     fbx: "The app reads FBX 7.0 or newer, binary or ASCII.",
     dae: "Check that it is a valid COLLADA file.",
     obj: "Check that it is a text OBJ file.",
-    gltf: "Import the .bin and image files with it. Draco compression is not supported.",
-    glb: "Draco compression is not supported.",
+    gltf: "Import the .bin and image files with it.",
+    glb: "Check that it is a valid GLB file.",
     ply: "Check that it is a valid PLY file.", stl: "Check that it is a valid STL file.",
     "3ds": "Check that it is a valid 3DS file.", "3mf": "Check that it is a valid 3MF file.", kmz: "The KMZ must contain a COLLADA model.", amf: "Check that it is a valid AMF file.", pcd: "Check that it is a valid PCD file."
   };
@@ -943,7 +1047,13 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     }
     if (ext === "gltf" || ext === "glb") {
       var data = ext === "glb" ? await f.arrayBuffer() : await f.text();
-      var gl = await new Promise(function (res, rej) { new THREE.GLTFLoader(manager).parse(data, "", res, rej); });
+      var gll = new THREE.GLTFLoader(manager);
+      if (THREE.DRACOLoader) {
+        if (!state.draco) { state.draco = new THREE.DRACOLoader(); state.draco.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/draco/gltf/"); }
+        gll.setDRACOLoader(state.draco);
+      }
+      if (typeof MeshoptDecoder !== "undefined") gll.setMeshoptDecoder(MeshoptDecoder);
+      var gl = await new Promise(function (res, rej) { gll.parse(data, "", res, rej); });
       return { obj: gl.scene, clips: gl.animations };
     }
     if (ext === "stl") {
@@ -982,16 +1092,287 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     });
     return pend.length ? Promise.race([Promise.all(pend), new Promise(function (r) { setTimeout(r, 6000); })]) : Promise.resolve();
   }
+  /* ---------- texture checks done once on load ---------- */
+  var alphaCache = new WeakMap();
+  function imgSize(im) { return im ? [im.naturalWidth || im.videoWidth || im.width || 0, im.naturalHeight || im.videoHeight || im.height || 0] : [0, 0]; }
+  function readPixels(im, max) {
+    var sz = imgSize(im); if (!sz[0] || !sz[1]) return null;
+    var sc = Math.min(1, max / Math.max(sz[0], sz[1])), w = Math.max(1, Math.round(sz[0] * sc)), h = Math.max(1, Math.round(sz[1] * sc));
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingEnabled = false;
+    if (im.data) {
+      var src = document.createElement("canvas"); src.width = sz[0]; src.height = sz[1];
+      src.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(im.data.buffer, im.data.byteOffset, sz[0] * sz[1] * 4), sz[0], sz[1]), 0, 0); im = src;
+    }
+    x.drawImage(im, 0, 0, w, h);
+    return x.getImageData(0, 0, w, h).data;
+  }
+  /* "none": opaque; "cutout": pixels are either clear or solid (leaves, fences, hair cards); "blend": soft alpha (glass, smoke) */
+  function alphaKind(tex) {
+    var im = tex && tex.image; if (!im) return "none";
+    if (alphaCache.has(im)) return alphaCache.get(im);
+    var kind = "none";
+    try {
+      var d = readPixels(im, 256);
+      if (d) {
+        var n = d.length / 4, low = 0, mid = 0;
+        for (var i = 3; i < d.length; i += 4) { var a = d[i]; if (a < 250) { if (a < 24) low++; else mid++; } }
+        if (low + mid > n * 0.002) kind = mid > (low + mid) * 0.4 ? "blend" : "cutout";
+      }
+    } catch (e) {}
+    alphaCache.set(im, kind); return kind;
+  }
+  function seeThrough(m) { return m.transparent ? "blend" : m.alphaTest > 0 ? "cutout" : "solid"; }
+  function setSeeThrough(m, k) {
+    m.transparent = k === "blend"; m.alphaTest = k === "cutout" ? 0.5 : k === "blend" ? 0.02 : 0;
+    if (k !== "solid") m.side = THREE.DoubleSide;
+    m.depthWrite = true; m.needsUpdate = true;
+  }
+  var maxAniso = 0;
+  function fixMaterial(m, mesh, item, fixes) {
+    if (!m || m.userData.glbFixed) return;
+    m.userData.glbFixed = true;
+    if (!maxAniso && V.ok) maxAniso = Math.min(8, V.renderer.capabilities.getMaxAnisotropy() || 1);
+    MAP_KEYS.forEach(function (k) { if (m[k] && m[k].isTexture && maxAniso > 1) { m[k].anisotropy = maxAniso; m[k].needsUpdate = true; } });
+    var gltf = item.ext === "gltf" || item.ext === "glb";
+    if (!gltf) {
+      /* glTF says how see-through each material is; other formats often forget, so look at the texture itself */
+      if (m.map && !m.transparent && !(m.alphaTest > 0)) {
+        var ak = alphaKind(m.map);
+        if (ak !== "none") { setSeeThrough(m, ak); m.userData.autoAlpha = ak; fixes.alpha++; }
+      }
+      /* a white glow over a textured material hides the texture (common in FBX and DAE game exports) */
+      if (m.emissive && m.map && !m.emissiveMap) {
+        var e = m.emissive, lum = 0.2126 * e.r + 0.7152 * e.g + 0.0722 * e.b;
+        if (lum * (m.emissiveIntensity == null ? 1 : m.emissiveIntensity) > 0.3) { m.userData.glow = e.getHex(); e.setHex(0); fixes.glow++; }
+      }
+    }
+    /* all-black vertex colours multiply the texture to black */
+    var col = mesh.geometry && mesh.geometry.attributes.color;
+    if (m.vertexColors && col) {
+      var sum = 0, n = Math.min(col.count, 4000), stp = Math.max(1, Math.floor(col.count / n)), c = 0;
+      for (var i = 0; i < col.count; i += stp) { sum += col.getX(i) + col.getY(i) + col.getZ(i); c++; }
+      if (c && sum / (3 * c) < 0.03) { m.vertexColors = false; m.needsUpdate = true; fixes.vcol++; }
+    }
+    m.userData.orig = matState(m);
+  }
+
+  /* ---------- Materials and textures panel ---------- */
+  var MAPS_UV = ["map", "normalMap", "bumpMap", "aoMap", "alphaMap", "emissiveMap", "roughnessMap", "metalnessMap", "lightMap", "specularMap"];
+  function matState(m) {
+    var st = { color: m.color ? m.color.getHex() : null, emissive: m.emissive ? m.emissive.getHex() : null, side: m.side, transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite, maps: {} };
+    MAPS_UV.forEach(function (k) { if (m[k]) st.maps[k] = m[k]; });
+    return st;
+  }
+  function matRestore(m) {
+    var st = m.userData.orig; if (!st) return;
+    if (st.color != null) m.color.setHex(st.color); if (st.emissive != null) m.emissive.setHex(st.emissive);
+    m.side = st.side; m.transparent = st.transparent; m.alphaTest = st.alphaTest; m.depthWrite = st.depthWrite;
+    MAPS_UV.forEach(function (k) { if (k in m) m[k] = st.maps[k] || null; });
+    m.userData.ownTex = false; m.needsUpdate = true;
+  }
+  function matMeshes(item, m) {
+    var out = []; if (!item || !item.root) return out;
+    item.root.traverse(function (o) { if (o.isMesh && (o.material === m || (Array.isArray(o.material) && o.material.indexOf(m) >= 0))) out.push(o); });
+    return out;
+  }
+  /* a texture can be shared by several materials: give this material its own copies before changing how they sit */
+  function ownTextures(m) {
+    if (m.userData.ownTex) return;
+    MAPS_UV.forEach(function (k) { if (m[k] && m[k].isTexture) { var t = m[k].clone(); t.needsUpdate = true; m[k] = t; } });
+    m.userData.ownTex = true;
+  }
+  function eachMap(m, fn) { MAPS_UV.forEach(function (k) { if (m[k] && m[k].isTexture) fn(m[k], k); }); }
+  function texThumb(tex, size) {
+    var c = document.createElement("canvas"); c.width = c.height = size || 64; c.className = "mthumb";
+    var im = tex && tex.image; if (!im) return c;
+    try {
+      var x = c.getContext("2d"), sz = imgSize(im), src = im;
+      if (im.data) { src = document.createElement("canvas"); src.width = sz[0]; src.height = sz[1]; src.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(im.data.buffer, im.data.byteOffset, sz[0] * sz[1] * 4), sz[0], sz[1]), 0, 0); }
+      x.drawImage(src, 0, 0, c.width, c.height);
+    } catch (e) {}
+    return c;
+  }
+  function matLabel(m, i) { return m.name || "Material " + (i + 1); }
+  var ME = { sel: null, pick: false, checker: null };
+  function renderMats() {
+    var g = $("#matGroup"), it = state.selected; if (!g) return;
+    var mats = it && it.root && it.mats ? it.mats.filter(function (m) { return m && (m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshPhysicalMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial); }) : [];
+    g.hidden = !mats.length;
+    var ul = $("#matList"); ul.textContent = "";
+    if (ME.sel && mats.indexOf(ME.sel) < 0) { ME.sel = null; ME.pick = false; }
+    mats.forEach(function (m, i) {
+      var chips = el("div", { class: "rowend" });
+      var missing = !m.map && it.warnings.some(function (w) { return /^Texture not found/.test(w); });
+      if (!m.map) chips.appendChild(el("span", { class: "chip" + (missing ? " error" : ""), text: missing ? "No texture" : "Colour only" }));
+      var stt = seeThrough(m); if (stt !== "solid") chips.appendChild(el("span", { class: "chip", text: stt === "cutout" ? "Cut-out" : "See-through" }));
+      var li = el("li", { class: "row mrow", role: "button", tabindex: "0", "data-mat": String(it.mats.indexOf(m)), "aria-selected": String(ME.sel === m), "aria-label": matLabel(m, i) });
+      var th = el("div", { class: "thumb mth" }); th.appendChild(m.map ? texThumb(m.map, 56) : el("span", { style: "background:#" + (m.color ? m.color.getHexString() : "888") + ";width:28px;height:28px;border-radius:50%;padding:0" }));
+      li.appendChild(th);
+      li.appendChild(el("div", { style: "min-width:0" }, [el("div", { class: "name", text: matLabel(m, i) }), el("div", { class: "path", text: (m.map && m.map.name ? m.map.name : m.map ? "Texture" : "No texture") + " · " + matMeshes(it, m).length + " part" + (matMeshes(it, m).length === 1 ? "" : "s") })]));
+      li.appendChild(chips);
+      ul.appendChild(li);
+    });
+    renderMatEdit(it, mats);
+  }
+  function renderMatEdit(it, mats) {
+    var box = $("#matEdit"), m = ME.sel; box.textContent = ""; box.hidden = !m; if (!m) return;
+    var t = m.map;
+    function btn(label, act, extra) { var b = el("button", Object.assign({ class: "btn small", type: "button", "data-medit": act, text: label }, extra || {})); return b; }
+    box.appendChild(el("div", { class: "ghead" }, [el("h3", { text: matLabel(m, mats.indexOf(m)) }), el("div", { class: "btns" }, [btn("Show where", "flash", { class: "btn small quiet" }), btn("Undo changes", "reset", { class: "btn small quiet" })])]));
+    var tb = el("div", { class: "mtex" });
+    var th = el("div", { class: "thumb" }); th.appendChild(t ? texThumb(t, 96) : el("span", { text: "None" })); tb.appendChild(th);
+    tb.appendChild(el("div", { class: "btns" }, [btn(t ? "Replace texture" : "Add texture", "pick", { "aria-pressed": String(ME.pick) }), btn("Upload image", "upload"), t ? btn("Remove", "remove") : null]));
+    box.appendChild(tb);
+    if (ME.pick) {
+      var grid = el("ul", { class: "texgrid" }), choices = [];
+      state.texes.forEach(function (x) { if (!x.bad && ["tif", "tiff", "psd", "dds"].indexOf(x.ext) < 0) choices.push({ kind: "file", t: x, label: x.name }); });
+      var seen = new Set(); (it.mats || []).forEach(function (mm) { if (mm.map && mm.map.image && !seen.has(mm.map.image)) { seen.add(mm.map.image); choices.push({ kind: "tex", tex: mm.map, label: mm.map.name || matLabel(mm, it.mats.indexOf(mm)) }); } });
+      ME.choices = choices;
+      if (!choices.length) grid.appendChild(el("li", { class: "empty", style: "grid-column:1/-1", text: "No images yet. Use Upload image." }));
+      choices.forEach(function (c, i) {
+        var tth = el("div", { class: "thumb" });
+        if (c.kind === "file") tth.appendChild(el("img", { src: texUrl(c.t), alt: "" })); else tth.appendChild(texThumb(c.tex, 92));
+        grid.appendChild(el("li", { class: "tex pickable", role: "button", tabindex: "0", "data-medit": "use", "data-i": String(i) }, [tth, el("div", { class: "cap" }, [el("b", { text: c.label })])]));
+      });
+      box.appendChild(grid);
+    }
+    if (t) {
+      box.appendChild(el("div", { class: "fl" }, [el("span", { text: "Turn and flip the texture" }), el("div", { class: "btns" }, [btn("Flip up-down", "flipv"), btn("Flip left-right", "fliph"), btn("Turn 90°", "rot")])]));
+      [["Size across", "rx", t.repeat.x, 0.1, 4, 0.05], ["Size up", "ry", t.repeat.y, 0.1, 4, 0.05], ["Move across", "ox", t.offset.x, -1, 1, 0.01], ["Move up", "oy", t.offset.y, -1, 1, 0.01]].forEach(function (r) {
+        var v = r[1].charAt(0) === "r" ? Math.abs(r[2]) : r[2];
+        var inp = el("input", { type: "range", min: String(r[3]), max: String(r[4]), step: String(r[5]), value: String(v), "data-mslide": r[1], id: "ms_" + r[1] });
+        box.appendChild(el("div", { class: "sl wide" }, [el("label", { for: "ms_" + r[1], text: r[0] }), inp, el("output", { text: v.toFixed(2) })]));
+      });
+      var wr = t.wrapS === THREE.MirroredRepeatWrapping ? "mirror" : t.wrapS === THREE.ClampToEdgeWrapping ? "clamp" : "repeat";
+      box.appendChild(el("div", { class: "fl" }, [el("span", { text: "Past the edge" }), pillRow("wrap", [["repeat", "Repeat"], ["clamp", "Stretch edge"], ["mirror", "Mirror"]], wr)]));
+    }
+    box.appendChild(el("div", { class: "fl" }, [el("span", { text: "See-through" }), pillRow("alpha", [["solid", "Solid"], ["cutout", "Cut-out"], ["blend", "Soft"]], seeThrough(m))]));
+    var two = el("input", { type: "checkbox", id: "mTwo", "data-mcheck": "two" }); two.checked = m.side === THREE.DoubleSide;
+    box.appendChild(el("label", { class: "check", for: "mTwo" }, [two, document.createTextNode(" Show both sides")]));
+    if (m.emissive) {
+      var gl = el("input", { type: "checkbox", id: "mGlow", "data-mcheck": "glow" }); gl.checked = m.emissive.getHex() !== 0;
+      box.appendChild(el("label", { class: "check", for: "mGlow" }, [gl, document.createTextNode(" Glow")]));
+    }
+    if (m.color) {
+      var ci = el("input", { type: "color", id: "mTint", "data-mcolor": "1", value: "#" + m.color.getHexString() });
+      box.appendChild(el("label", { class: "fl", for: "mTint" }, [document.createTextNode(t ? "Tint (white keeps the texture as it is)" : "Colour"), ci]));
+    }
+  }
+  function pillRow(name, opts, cur) {
+    return el("div", { class: "pills", "data-mpills": name }, opts.map(function (o) { return el("button", { type: "button", "data-val": o[0], "aria-pressed": String(o[0] === cur), text: o[1] }); }));
+  }
+  function matChanged(m) { m.needsUpdate = true; invalidate(); renderMats(); }
+  function setTexOn(m, tex) {
+    var old = m.map;
+    tex.encoding = THREE.sRGBEncoding;
+    if (old) { tex.flipY = old.flipY; tex.wrapS = old.wrapS; tex.wrapT = old.wrapT; }
+    else { var it = state.selected; tex.flipY = !(it && (it.ext === "gltf" || it.ext === "glb")); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; }
+    if (maxAniso > 1) tex.anisotropy = maxAniso;
+    tex.needsUpdate = true; m.map = tex; m.userData.ownTex = true;
+    if (m.color && m.color.getHex() !== 0xffffff && !old) m.color.setHex(0xffffff);
+    var ak = alphaKind(tex); if (ak !== "none" && seeThrough(m) === "solid") setSeeThrough(m, ak);
+    matChanged(m);
+  }
+  async function imageFromFile(file) {
+    var ext = extOf(file.name), blob = file;
+    if (ext === "tga") {
+      var tmp = { file: file, ext: "tga" }; state.texes.push(Object.assign(tmp, { id: state.nextId++, name: file.name, path: "uploaded/" + file.name, url: "" }));
+      await decodeTgas(); if (tmp.bad) throw new Error("bad tga"); blob = tmp.png;
+    } else state.texes.push({ id: state.nextId++, file: file, name: file.name, path: "uploaded/" + file.name, ext: ext, url: "" });
+    rebuildIndex();
+    var url = URL.createObjectURL(blob);
+    var im = await new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = rej; i.src = url; });
+    return im;
+  }
+  function flashMat(it, m) {
+    if (!m.emissive) return;
+    var keep = m.emissive.getHex(), n = 0;
+    var iv = setInterval(function () { m.emissive.setHex(n++ % 2 ? keep : 0xff7a1a); if (n > 5) { clearInterval(iv); m.emissive.setHex(keep); } }, 220);
+  }
+  function makeChecker() {
+    var c = document.createElement("canvas"); c.width = c.height = 512; var x = c.getContext("2d");
+    for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? "#2f7563" : "#e8efe9"; x.fillRect(i * 64, j * 64, 64, 64); }
+    x.fillStyle = "#e0482f"; x.font = "bold 44px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText("TOP", 256, 32); x.fillStyle = "#1d3a8a"; x.fillText("◀ LEFT", 110, 256);
+    var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+  function setChecker(on) {
+    var it = state.selected, b = $("#btnChecker"); if (b) b.setAttribute("aria-pressed", String(!!on));
+    if (ME.checker) { ME.checker.mats.forEach(function (r) { r.m.map = r.map; r.m.needsUpdate = true; }); ME.checker = null; }
+    if (!on || !it || !it.mats) return;
+    var ct = makeChecker(), rec = [];
+    it.mats.forEach(function (m) { if (!("map" in m)) return; rec.push({ m: m, map: m.map }); var tt = ct.clone(); tt.needsUpdate = true; if (m.map) { tt.flipY = m.map.flipY; tt.offset.copy(m.map.offset); tt.repeat.copy(m.map.repeat); tt.rotation = m.map.rotation; tt.center.copy(m.map.center); } else tt.flipY = !(it.ext === "gltf" || it.ext === "glb"); m.map = tt; m.needsUpdate = true; });
+    ME.checker = { item: it, mats: rec };
+  }
+  function wireMats() {
+    var g = $("#matGroup"); if (!g) return;
+    function selFromRow(row) { var it = state.selected; if (!it || !it.mats) return; var m = it.mats[parseInt(row.getAttribute("data-mat"), 10)]; ME.sel = ME.sel === m ? null : m; ME.pick = false; renderMats(); }
+    g.addEventListener("click", function (e) {
+      var row = e.target.closest("[data-mat]"); if (row) { selFromRow(row); return; }
+      var b = e.target.closest("[data-medit]"), pill = e.target.closest("[data-mpills] button"), it = state.selected, m = ME.sel;
+      if (e.target.closest("#btnChecker")) { setChecker(!ME.checker); return; }
+      if (!it || !m) return;
+      if (pill) {
+        var grp = pill.parentElement.getAttribute("data-mpills"), v = pill.getAttribute("data-val");
+        if (grp === "alpha") setSeeThrough(m, v);
+        if (grp === "wrap") { ownTextures(m); var w = v === "mirror" ? THREE.MirroredRepeatWrapping : v === "clamp" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; eachMap(m, function (t) { t.wrapS = t.wrapT = w; t.needsUpdate = true; }); }
+        matChanged(m); return;
+      }
+      if (!b) return;
+      var act = b.getAttribute("data-medit");
+      if (act === "flash") { flashMat(it, m); return; }
+      if (act === "reset") { matRestore(m); matChanged(m); toast("Material put back as it was loaded."); return; }
+      if (act === "pick") { ME.pick = !ME.pick; renderMats(); return; }
+      if (act === "upload") { $("#inTex").click(); return; }
+      if (act === "remove") { m.map = null; matChanged(m); return; }
+      if (act === "use") {
+        var c = ME.choices && ME.choices[parseInt(b.getAttribute("data-i"), 10)]; if (!c) return;
+        ME.pick = false;
+        if (c.kind === "tex") { var tc = c.tex.clone(); tc.offset.set(0, 0); tc.repeat.set(1, 1); tc.rotation = 0; setTexOn(m, tc); }
+        else { var im = new Image(); im.onload = function () { setTexOn(m, new THREE.Texture(im)); }; im.src = texUrl(c.t); it.used.add(c.t.id); }
+        return;
+      }
+      if (act === "flipv" || act === "fliph" || act === "rot") {
+        ownTextures(m);
+        eachMap(m, function (t) { t.center.set(0.5, 0.5); if (act === "flipv") t.repeat.y *= -1; else if (act === "fliph") t.repeat.x *= -1; else t.rotation = (t.rotation + Math.PI / 2) % (Math.PI * 2); t.needsUpdate = true; });
+        matChanged(m); return;
+      }
+    });
+    g.addEventListener("input", function (e) {
+      var m = ME.sel; if (!m) return;
+      var sl = e.target.closest("[data-mslide]");
+      if (sl) {
+        ownTextures(m);
+        var k = sl.getAttribute("data-mslide"), v = parseFloat(sl.value);
+        eachMap(m, function (t) { t.center.set(0.5, 0.5); if (k === "rx") t.repeat.x = (t.repeat.x < 0 ? -1 : 1) * v; if (k === "ry") t.repeat.y = (t.repeat.y < 0 ? -1 : 1) * v; if (k === "ox") t.offset.x = v; if (k === "oy") t.offset.y = v; });
+        sl.nextElementSibling.textContent = v.toFixed(2); invalidate(); return;
+      }
+      if (e.target.matches("[data-mcolor]") && m.color) { m.color.set(e.target.value); invalidate(); }
+    });
+    g.addEventListener("change", function (e) {
+      var m = ME.sel; if (!m) return;
+      var ck = e.target.getAttribute("data-mcheck");
+      if (ck === "two") { m.side = e.target.checked ? THREE.DoubleSide : THREE.FrontSide; matChanged(m); }
+      if (ck === "glow") { m.emissive.setHex(e.target.checked ? (m.userData.glow || (m.userData.orig && m.userData.orig.emissive) || 0x333333) : 0); matChanged(m); }
+    });
+    g.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-mat],[data-medit]")) { e.preventDefault(); e.target.click(); } });
+    $("#inTex").addEventListener("change", async function (e) {
+      var f = e.target.files && e.target.files[0], m = ME.sel; e.target.value = ""; if (!f || !m) return;
+      try { var im = await imageFromFile(f); setTexOn(m, new THREE.Texture(im)); render(); toast("Texture added to " + (m.name || "the material") + "."); }
+      catch (er) { toast("That image could not be read. Use PNG, JPG, WebP or TGA.", true); }
+    });
+  }
   async function prepare(item) {
     if (item.root) return item.root;
     item.warnings = []; item.error = ""; item.used = new Set(); item.mtl = "";
     var missing = new Set();
     var manager = new THREE.LoadingManager();
-    manager.addHandler(/\.tga(#.*)?$/i, new THREE.TGALoader(manager));
+    await decodeTgas();
     manager.setURLModifier(function (url) {
       if (/^(blob|data):/i.test(url)) return url;
-      var t = findTexture(url);
-      if (t) { item.used.add(t.id); return texUrl(t); }
+      var t = findTexture(url, item);
+      if (t && !t.bad && ["tif", "tiff", "psd", "dds"].indexOf(t.ext) < 0) { item.used.add(t.id); return texUrl(t); }
       var as = findAsset(url);
       if (as) { if (!as.url) as.url = URL.createObjectURL(as.file); return as.url; }
       missing.add(baseOf(decodeSafe(url.split(/[?#]/)[0]))); return PH;
@@ -1011,6 +1392,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     await waitImages(obj);
 
     var root = new THREE.Group(); root.name = stemOf(item.name); root.add(obj);
+    var fixes = { alpha: 0, glow: 0, vcol: 0 };
     var cache = new Map(), dropped = new Set(), hasSkel = false, meshes = 0, verts = 0, tris = 0, mats = new Set(), texs = new Set();
     root.traverse(function (o) {
       if (!o.isMesh && !o.isSkinnedMesh && !o.isPoints) return;
@@ -1027,11 +1409,16 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
         });
         return upgrade(m, cache);
       });
+      list.forEach(function (m) { fixMaterial(m, o, item, fixes); });
       o.material = Array.isArray(o.material) ? list : list[0];
       list.forEach(function (m) { mats.add(m); MAP_KEYS.forEach(function (k) { if (m[k] && m[k].isTexture) texs.add(m[k]); }); });
     });
     missing.forEach(function (n) { item.warnings.push("Texture not found in the imported files: " + n); });
     dropped.forEach(function (n) { item.warnings.push("A texture could not be decoded and was left out (" + n + "). TIFF, PSD and DDS are not supported."); });
+    if (fixes.alpha) item.warnings.push(fixes.alpha + " material" + (fixes.alpha === 1 ? " was" : "s were") + " made see-through because the texture has clear areas. If a part vanished, set it to Solid in Materials and textures.");
+    if (fixes.glow) item.warnings.push("Glow was turned off on " + fixes.glow + " material" + (fixes.glow === 1 ? "" : "s") + " because it washed out the texture. Turn it back on in Materials and textures.");
+    if (fixes.vcol) item.warnings.push("Vertex colours were ignored on " + fixes.vcol + " part" + (fixes.vcol === 1 ? "" : "s") + " because they were black and hid the texture.");
+    item.mats = Array.from(mats);
     if (!meshes) item.warnings.push("The file has no mesh geometry.");
     item.stats = { meshes: meshes, verts: verts, tris: Math.round(tris), mats: mats.size, texs: texs.size, clips: clips.length, bones: 0, size: 0, dim: [0, 0, 0] };
     item.clips = clips; item.root = root; item.status = "ready"; item.hasSkel = hasSkel;
@@ -1084,6 +1471,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     return sc;
   }
   async function exportOut(item) {
+    if (ME.checker) setChecker(false); if (WV.mode !== "off") setWeightView(false);
     var fmt = state.opts.fmt, files = [], restore = state.opts.pose ? null : restPose(item);
     try {
       if (fmt === "glb" || fmt === "gltf") {
@@ -1194,9 +1582,12 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       V.scene = new THREE.Scene();
       V.camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000); V.camera.position.set(2, 1.5, 2.5);
       V.controls = new THREE.OrbitControls(V.camera, canvas); V.controls.enableDamping = true; V.controls.dampingFactor = 0.12;
-      V.scene.add(new THREE.HemisphereLight(0xffffff, 0x5a6866, 0.9));
-      var d = new THREE.DirectionalLight(0xffffff, 1.2); d.position.set(3, 5, 4); V.scene.add(d);
-      var d2 = new THREE.DirectionalLight(0xffffff, 0.4); d2.position.set(-4, 2, -3); V.scene.add(d2);
+      /* a soft studio environment, so metal and glossy glTF materials show their texture instead of going black */
+      var envOk = false;
+      try { if (THREE.RoomEnvironment) { var pm = new THREE.PMREMGenerator(V.renderer); V.scene.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; pm.dispose(); envOk = true; } } catch (e) {}
+      V.scene.add(new THREE.HemisphereLight(0xffffff, 0x5a6866, envOk ? 0.45 : 0.9));
+      var d = new THREE.DirectionalLight(0xffffff, envOk ? 0.9 : 1.2); d.position.set(3, 5, 4); V.scene.add(d);
+      var d2 = new THREE.DirectionalLight(0xffffff, envOk ? 0.25 : 0.4); d2.position.set(-4, 2, -3); V.scene.add(d2);
       V.ok = true; applyTheme();
       new ResizeObserver(resize).observe(canvas.parentElement); resize();
       (function loop() { requestAnimationFrame(loop); if (document.hidden) return; if (V.hook) V.hook(); V.controls.update(); if (V.post) V.post(); V.renderer.render(V.scene, V.camera); })();
@@ -1254,7 +1645,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     $("#hudName").textContent = it.name;
     var s = it.stats;
     $("#hudInfo").textContent = s ? fmtNum(s.tris) + " triangles, " + s.dim.map(function (n) { return n.toFixed(n < 10 ? 2 : 1); }).join(" × ") + " m" : (it.status === "error" ? "Read failed" : "Reading…");
-    renderReport(); renderOrient(); refreshHist(); P.dirty = true; if (state.tab === "pose") renderPose();
+    if (ME.checker && ME.checker.item !== it) setChecker(false);
+    renderReport(); renderMats(); renderOrient(); refreshHist(); P.dirty = true; if (state.tab === "pose") renderPose();
   }
 
   /* ---------- UI render ---------- */
@@ -1280,7 +1672,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     if (!state.texes.length) tl.appendChild(el("li", { class: "empty", style: "grid-column:1/-1", text: "No textures yet. They are matched by file name when a model is read." }));
     state.texes.forEach(function (t) {
       var th = el("div", { class: "thumb" });
-      if (BADGE_EXT.indexOf(t.ext) >= 0) th.appendChild(el("span", { text: t.ext.toUpperCase() })); else th.appendChild(el("img", { src: texUrl(t), alt: "", loading: "lazy" }));
+      if (BADGE_EXT.indexOf(t.ext) >= 0 && !t.png) th.appendChild(el("span", { text: t.ext.toUpperCase() })); else th.appendChild(el("img", { src: texUrl(t), alt: "", loading: "lazy" }));
       var isUsed = usedIds.has(t.id);
       tl.appendChild(el("li", { class: "tex", title: t.path }, [th, el("div", { class: "cap" }, [el("b", { text: t.name }), el("i", { class: isUsed ? "used" : "", text: isUsed ? "Used" : "Not used yet" })])]));
     });
@@ -1316,7 +1708,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 
   function clearAll(silent) {
     state.items.forEach(function (it) { if (it.root) it.root.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); });
-    state.texes.forEach(function (t) { if (t.url) URL.revokeObjectURL(t.url.split("#")[0]); });
+    state.texes.forEach(function (t) { if (t.url) URL.revokeObjectURL(t.url); });
     state.assets.forEach(function (a) { if (a.url) URL.revokeObjectURL(a.url); });
     state.items = []; state.texes = []; state.assets = []; state.selected = null; state.example = false; rebuildIndex(); selToken++;
     showSelected(); if (!silent) { render(); toast("Cleared."); }
@@ -1608,13 +2000,18 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
      1. weld coincident positions (OBJ meshes are not indexed) and build an edge graph over all meshes,
      2. seed each bone on the surface vertices closest to points along it,
      3. multi-source Dijkstra per bone, 4. islands with no seed fall back to straight-line distance,
-     5. keep up to 4 bones within 1.8x the nearest, drop weights under 0.04, renormalise. */
+     5. keep up to 4 bones within 1.8x the nearest, drop weights under 0.04, renormalise,
+     6. parts: a piece of mesh that is not joined to the rest (a backpack, hair, eyes, a belt) and holds fewer
+        than two joints moves as one piece with a single bone: the bone the body under it follows most.
+        Before this, such pieces got straight-line weights from whatever bones were near, so an arm
+        bending could pull a backpack apart. opts.rules[key] can force "deform" or a bone index per part. */
   function segDist2(x, y, z, s) {
     var ex = s[3], ey = s[4], ez = s[5], px = x - s[0], py = y - s[1], pz = z - s[2], l2 = ex * ex + ey * ey + ez * ez;
     var t = l2 > 0 ? (px * ex + py * ey + pz * ez) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
     var dx = px - t * ex, dy = py - t * ey, dz = pz - t * ez; return dx * dx + dy * dy + dz * dz;
   }
-  function computeSkin(geoms, segs, p, eps2, diag) {
+  function computeSkin(geoms, segs, p, eps2, diag, opts) {
+    opts = opts || {};
     var J = segs.length, q = Math.max(diag, 1e-9) * 1e-5;
     var flat = segs.map(function (list) { return list.map(function (s) { return [s[0].x, s[0].y, s[0].z, s[1].x - s[0].x, s[1].y - s[0].y, s[1].z - s[0].z]; }); });
     function boneDist(x, y, z, j) { var L = flat[j], best = Infinity; for (var k = 0; k < L.length; k++) { var d = segDist2(x, y, z, L[k]); if (d < best) best = d; } return Math.sqrt(best); }
@@ -1708,11 +2105,61 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       if (!(sum2 > 0)) { ww[0] = 1; sum2 = 1; }
       for (m2 = 0; m2 < 4; m2++) { WI[o + m2] = tb[o + m2] >= 0 ? tb[o + m2] : 0; WW[o + m2] = ww[m2] / sum2; }
     }
-    return maps.map(function (m) {
-      var n = m.length, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4);
-      for (var i = 0; i < n; i++) for (var c = 0; c < 4; c++) { idx[i * 4 + c] = WI[m[i] * 4 + c]; w[i * 4 + c] = WW[m[i] * 4 + c]; }
-      return { idx: idx, w: w };
+    /* 6. parts */
+    var isl = new Map(), order = [];
+    for (v = 0; v < M; v++) {
+      var rt = find(v), I = isl.get(rt);
+      if (!I) { I = { n: 0, sx: 0, sy: 0, sz: 0, hits: 0, verts: [] }; isl.set(rt, I); order.push(rt); }
+      I.n++; I.sx += P[v * 3]; I.sy += P[v * 3 + 1]; I.sz += P[v * 3 + 2]; I.verts.push(v);
+    }
+    (opts.joints || []).forEach(function (q) {
+      var bw = -1, bd = Infinity;
+      for (var w = 0; w < M; w++) { var ax = P[w * 3] - q.x, ay = P[w * 3 + 1] - q.y, az = P[w * 3 + 2] - q.z, dd = ax * ax + ay * ay + az * az; if (dd < bd) { bd = dd; bw = w; } }
+      if (bw >= 0) isl.get(find(bw)).hits++;
     });
+    var parts = [], rules = opts.rules || {}, big = null;
+    order.forEach(function (r) {
+      var I = isl.get(r);
+      I.c = [I.sx / I.n, I.sy / I.n, I.sz / I.n];
+      I.key = I.n + "@" + I.c.map(function (x) { return Math.round(x / Math.max(diag, 1e-9) * 200); }).join(",");
+      I.auto = (I.hits >= 2 || I.n > 0.3 * M) ? "deform" : "rigid";
+      if (!big || I.n > big.n) big = I;
+    });
+    if (opts.rigidParts === false) order.forEach(function (r) { isl.get(r).auto = "deform"; });
+    if (big && !order.some(function (r) { return isl.get(r).auto === "deform"; })) big.auto = "deform";
+    var defV = [];
+    order.forEach(function (r) {
+      var I = isl.get(r), rule = rules[I.key];
+      I.mode = rule == null || rule === "auto" ? I.auto : rule === "deform" ? "deform" : "bone";
+      if (I.mode === "deform") for (var a = 0; a < I.verts.length; a++) defV.push(I.verts[a]);
+    });
+    var stride = Math.max(1, Math.floor(defV.length / 60000));
+    order.forEach(function (r, pi) {
+      var I = isl.get(r), dom = -1;
+      if (I.mode === "bone") dom = rule2bone(rules[I.key]);
+      else if (I.mode === "rigid") {
+        /* the bone the nearest deforming surface follows most, sampled over the part */
+        var acc = new Float64Array(J), step = Math.max(1, Math.floor(I.verts.length / 200));
+        for (var a = 0; a < I.verts.length; a += step) {
+          var u = I.verts[a], best = -1, bd = Infinity;
+          for (var b2 = 0; b2 < defV.length; b2 += stride) { var w = defV[b2], ax = P[w * 3] - P[u * 3], ay = P[w * 3 + 1] - P[u * 3 + 1], az = P[w * 3 + 2] - P[u * 3 + 2], dd = ax * ax + ay * ay + az * az; if (dd < bd) { bd = dd; best = w; } }
+          var src = best >= 0 ? best : u;
+          for (var c3 = 0; c3 < 4; c3++) acc[WI[src * 4 + c3]] += WW[src * 4 + c3];
+        }
+        var bv = -1; for (var jj = 0; jj < J; jj++) if (acc[jj] > bv) { bv = acc[jj]; dom = jj; }
+      }
+      if (dom >= 0 && dom < J) for (a = 0; a < I.verts.length; a++) { var o2 = I.verts[a] * 4; WI[o2] = dom; WW[o2] = 1; for (var c4 = 1; c4 < 4; c4++) { WI[o2 + c4] = 0; WW[o2 + c4] = 0; } }
+      I.idx = pi;
+      parts.push({ key: I.key, n: I.n, hits: I.hits, auto: I.auto, mode: I.mode, bone: dom, c: I.c });
+    });
+    function rule2bone(x) { var n = parseInt(x, 10); return isNaN(n) ? -1 : n; }
+    var out = maps.map(function (m) {
+      var n = m.length, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4), part = new Uint16Array(n);
+      for (var i = 0; i < n; i++) { part[i] = isl.get(find(m[i])).idx; for (var c = 0; c < 4; c++) { idx[i * 4 + c] = WI[m[i] * 4 + c]; w[i * 4 + c] = WW[m[i] * 4 + c]; } }
+      return { idx: idx, w: w, part: part };
+    });
+    out.parts = parts;
+    return out;
   }
 
   /* --- bind and unbind --- */
@@ -1734,7 +2181,9 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     });
     var box = new THREE.Box3().setFromObject(root), diag = box.getSize(new THREE.Vector3()).length(), eps2 = Math.pow(diag * 0.002, 2), pw = parseFloat($("#skinSharp").value) || 4;
     var geoms = ms.map(function (m) { var g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld); return g; });
-    var skins = computeSkin(geoms, segs, pw, eps2, diag);
+    rig.skinIn = { geoms: geoms, segs: segs, eps2: eps2, diag: diag, W: W, idxOf: idxOf };
+    var skins = computeSkin(geoms, segs, pw, eps2, diag, { joints: W, rules: partRulesFor(rig, idxOf) });
+    rig.parts = skins.parts; geoms.forEach(function (g, gi) { g.userData.part = skins[gi].part; });
     var list = ms.map(function (m, mi) {
       var g = geoms[mi], r = skins[mi];
       g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(r.idx, 4)); g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(r.w, 4));
@@ -1757,6 +2206,134 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     item.stats.bones = bones.length; touch(item); dims(item);
     return true;
   }
+  /* part rules are kept by joint id, so they survive joints being added or removed; the solver wants bone indexes */
+  function partRulesFor(rig, idxOf) {
+    var out = {}, pr = rig.partRules || {};
+    Object.keys(pr).forEach(function (k) { var v = pr[k]; if (v === "deform" || v === "auto") out[k] = v; else if (idxOf[v] != null) out[k] = String(idxOf[v]); });
+    return out;
+  }
+  /* weigh the skin again without rebuilding the skeleton, so the pose stays */
+  function reweight(item) {
+    var rig = rigOf(item), si = rig.skinIn; if (!rig.bound || rig.existing || !si) return;
+    var pw = parseFloat($("#skinSharp").value) || 4;
+    var skins = computeSkin(si.geoms, si.segs, pw, si.eps2, si.diag, { joints: si.W, rules: partRulesFor(rig, si.idxOf) });
+    rig.parts = skins.parts;
+    rig.skinned.forEach(function (e, i) {
+      var g = e.sm.geometry, r = skins[i];
+      g.attributes.skinIndex.array.set(r.idx); g.attributes.skinIndex.needsUpdate = true;
+      g.attributes.skinWeight.array.set(r.w); g.attributes.skinWeight.needsUpdate = true; g.userData.part = r.part;
+    });
+    touch(item); invalidate(); refreshWeightView();
+  }
+  /* --- separate pieces and weight colours (Set up, step 4) --- */
+  var WV = { mode: "off", hi: -1, key: "", saved: null };
+  function partWhere(rig, p) {
+    var si = rig.skinIn; if (!si) return "";
+    var mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    rig.parts.forEach(function (q) { for (var k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], q.c[k]); mx[k] = Math.max(mx[k], q.c[k]); } });
+    var big = rig.parts.reduce(function (a, b) { return b.n > a.n ? b : a; }), s = si.diag * 0.12, w = [];
+    var dy = p.c[1] - big.c[1], dz = p.c[2] - big.c[2], dx = p.c[0] - big.c[0];
+    if (dy > s) w.push("high"); else if (dy < -s) w.push("low");
+    if (dz < -s) w.push("at the back"); else if (dz > s) w.push("at the front");
+    if (dx < -s) w.push("on the left"); else if (dx > s) w.push("on the right");
+    return w.length ? w.join(", ") : "in the middle";
+  }
+  function renderParts(item) {
+    var box = $("#partsBox"); if (!box) return;
+    var rig = item && item.rig, parts = rig && rig.bound && !rig.existing && rig.parts;
+    if (WV.saved && rig && WV.saved[0] && !rig.skinned.some(function (e) { return e.sm === WV.saved[0].sm; })) setWeightView(false);
+    box.hidden = !parts || parts.length < 2;
+    if (box.hidden) { if (WV.mode !== "off") setWeightView(false); return; }
+    var ul = $("#partList"); ul.textContent = "";
+    var order = parts.map(function (p, i) { return i; }).sort(function (a, b) { return parts[b].n - parts[a].n; });
+    var big = order[0], shown = order.slice(0, 12), pr = rig.partRules || (rig.partRules = {});
+    shown.forEach(function (pi, rank) {
+      var p = parts[pi], rule = pr[p.key] || "auto";
+      var bname = p.bone >= 0 && rig.joints[p.bone] ? rig.joints[p.bone].name : "";
+      var title = pi === big ? "Main body" : "Piece " + rank + " " + partWhere(rig, p);
+      var now = p.mode === "deform" ? "Bends with the body" : "Moves with " + (bname || "a joint") + ", no stretching";
+      var sel = el("select", { "data-part": p.key, "aria-label": "How " + title + " moves" });
+      sel.appendChild(el("option", { value: "auto", text: "Auto (" + (p.auto === "deform" ? "bends" : "stiff") + ")" }));
+      sel.appendChild(el("option", { value: "deform", text: "Bends with the body" }));
+      rig.joints.forEach(function (j) { sel.appendChild(el("option", { value: String(j.id), text: "Follows " + j.name })); });
+      sel.value = rule;
+      var li = el("li", { class: "row prow", "data-pi": String(pi), "aria-selected": String(WV.hi === pi) }, [
+        el("span", { class: "pdot", style: "background:" + partColour(pi) }),
+        el("span", { class: "name", text: title }),
+        sel,
+        el("span", { class: "sub", text: now })
+      ]);
+      ul.appendChild(li);
+    });
+    var rest = parts.length - shown.length;
+    $("#partMore").textContent = rest > 0 ? rest + " more tiny pieces use Auto." : "";
+    document.querySelectorAll('[data-wview] button').forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-val") === WV.mode)); });
+  }
+  function partColour(i) { return "hsl(" + Math.round((i * 137.5) % 360) + ",70%,55%)"; }
+  function heat(w, c) { c.setHSL(0.66 * (1 - w), 0.9, 0.12 + 0.43 * Math.min(1, w * 1.6)); return c; }
+  function setWeightView(on, mode) {
+    var it = state.selected, rig = it && it.rig;
+    if (!on) {
+      if (WV.saved) WV.saved.forEach(function (s) { s.sm.material = s.mat; var g = s.sm.geometry; if (s.col) g.setAttribute("color", s.col); else g.deleteAttribute("color"); });
+      WV.saved = null; WV.mode = "off"; WV.key = ""; invalidate(); return;
+    }
+    if (!rig || !rig.bound || !rig.skinned.length) return;
+    WV.mode = mode || "parts";
+    if (!WV.saved) WV.saved = rig.skinned.map(function (e) {
+      var g = e.sm.geometry, s = { sm: e.sm, mat: e.sm.material, col: g.getAttribute("color") || null };
+      e.sm.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      return s;
+    });
+    WV.key = ""; refreshWeightView();
+  }
+  function refreshWeightView() {
+    if (WV.mode === "off" || !WV.saved) return;
+    var it = state.selected, rig = it && it.rig; if (!rig || !rig.bound) { setWeightView(false); return; }
+    var jb = rig.sel != null ? rig.joints.findIndex(function (j) { return j.id === rig.sel; }) : -1;
+    var key = WV.mode + "|" + jb + "|" + WV.hi + "|" + (rig.parts ? rig.parts.map(function (p) { return p.mode + p.bone; }).join() : "");
+    if (key === WV.key) return; WV.key = key;
+    var c = new THREE.Color(), pc = (rig.parts || []).map(function (p, i) { return new THREE.Color(partColour(i)); }), grey = new THREE.Color(0x555a66);
+    WV.saved.forEach(function (s) {
+      var g = s.sm.geometry, n = g.attributes.position.count, arr = new Float32Array(n * 3), part = g.userData.part, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array;
+      for (var i = 0; i < n; i++) {
+        if (WV.mode === "parts") {
+          var pi = part ? part[i] : 0;
+          if (WV.hi >= 0 && pi !== WV.hi) c.copy(grey); else c.copy(pc[pi] || grey);
+        } else {
+          var w = 0; for (var k = 0; k < 4; k++) if (si[i * 4 + k] === jb) w += sw[i * 4 + k];
+          heat(jb < 0 ? 0 : w, c);
+        }
+        arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b;
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+    });
+    invalidate();
+  }
+  function wireParts() {
+    var ul = $("#partList"); if (!ul) return;
+    ul.addEventListener("change", function (e) {
+      var s = e.target.closest("select[data-part]"), it = state.selected; if (!s || !it) return;
+      var rig = it.rig; rig.partRules = rig.partRules || {};
+      if (s.value === "auto") delete rig.partRules[s.getAttribute("data-part")]; else rig.partRules[s.getAttribute("data-part")] = s.value;
+      reweight(it); renderParts(it); toast("Skin updated.");
+    });
+    ul.addEventListener("click", function (e) {
+      if (e.target.closest("select")) return;
+      var li = e.target.closest("[data-pi]"), it = state.selected; if (!li || !it) return;
+      var pi = +li.getAttribute("data-pi"); WV.hi = WV.hi === pi ? -1 : pi;
+      if (WV.mode !== "parts") setWeightView(true, "parts"); else { WV.key = ""; refreshWeightView(); }
+      renderParts(it);
+    });
+    document.querySelectorAll('[data-wview] button').forEach(function (b) {
+      b.addEventListener("click", function () {
+        var v = b.getAttribute("data-val"); WV.hi = -1;
+        if (v === "off") setWeightView(false); else setWeightView(true, v);
+        renderParts(state.selected);
+        if (v === "weights" && state.selected && state.selected.rig.sel == null) toast("Pick a joint to see how strongly the skin follows it.");
+      });
+    });
+    $("#skinSharp").addEventListener("change", function () { var it = state.selected; if (it && it.rig && it.rig.bound) { reweight(it); renderParts(it); } });
+  }
   function unbindSkin(item) {
     var rig = rigOf(item); if (!rig.bound || rig.existing) return;
     rig.skinned.forEach(function (e) { e.sm.parent && e.sm.parent.remove(e.sm); e.sm.geometry.dispose(); e.parent.add(e.orig); });
@@ -1765,7 +2342,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     item.clips = item.clips.filter(function (c) { return rig.clips.indexOf(c) < 0; }); rig.clips = [];
     var Or = rig.orient, Ob = rig.baked || newOrient();
     item.orient.q.copy(Or.q).multiply(Ob.q); item.orient.t.copy(Ob.t).applyQuaternion(Or.q).add(Or.t); rig.orient = newOrient(); rig.hist = { u: [], r: [] };
-    rig.skinned = []; rig.bones = []; rig.skeleton = null; rig.bound = false; rig.pins = {}; item.stats.bones = 0;
+    setWeightView(false);
+    rig.skinned = []; rig.bones = []; rig.skeleton = null; rig.bound = false; rig.pins = {}; rig.skinIn = null; rig.parts = null; item.stats.bones = 0;
     applyScale(item); dims(item); touch(item);
   }
   function adoptSkeleton(item) {
@@ -2257,6 +2835,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     $("#pinInfo").textContent = np ? np + " pinned: " + Object.keys(pins).map(function (k) { var pj = jGet(rig, +k); return pj ? pj.name : ""; }).join(", ") : "Pin a joint to hold it still.";
     var cpj = sel ? counterpart(item, sel) : null; $("#mirrorInfo").textContent = sel ? (cpj ? "Mirrored with " + cpj.name + "." : "No matching joint on the other side.") : "";
     $("#btnBind").disabled = !ready || rig.bound || !rig.joints.length; $("#btnUnbind").disabled = !ready || !rig.bound || rig.existing;
+    renderParts(item); refreshWeightView();
     $("#skinInfo").textContent = !ready ? "" : rig.bound ? rig.joints.length + " bones are connected to the skin." : rig.joints.length ? rig.joints.length + " joints placed. The skin connects when you go to Pose, or choose Connect skin." : "No joints yet.";
     var ul = $("#jlist"); ul.textContent = "";
     if (!ready || !rig.joints.length) ul.appendChild(el("li", { class: "empty", text: "No joints yet. Choose Add skeleton, or pick Add on the mat and tap the model." }));
@@ -3251,11 +3830,96 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   }
   function wireSearch() {
     var q = $("#tmrQ"), go = $("#tmrGo");
-    function url() { var v = q.value.trim(); return v ? "https://models.spriters-resource.com/browse/?name=" + encodeURIComponent(v) : "https://models.spriters-resource.com/"; }
+    /* the site blocks search robots and has no public search address, so search it through DuckDuckGo */
+    function url() { var v = q.value.trim(); return v ? "https://duckduckgo.com/?q=" + encodeURIComponent("site:models.spriters-resource.com " + v) : "https://models.spriters-resource.com/"; }
     q.addEventListener("input", function () { go.href = url(); });
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go.href = url(); go.click(); } });
   }
 
+  /* --- Sketchfab: search downloadable models and import them with the person's own API token --- */
+  function wireSketchfab() {
+    var q = $("#sfQ"), go = $("#sfGo"), list = $("#sfList"), tok = $("#sfToken"), more = $("#sfMore"), next = null, busy = false;
+    var API = "https://api.sketchfab.com/v3";
+    tok.value = load("sfToken") || "";
+    tok.addEventListener("change", function () { var v = tok.value.trim(); store("sfToken", v); toast(v ? "Sketchfab key saved on this device." : "Sketchfab key removed."); });
+    function thumb(m) {
+      var im = (m.thumbnails && m.thumbnails.images || []).slice().sort(function (a, b) { return a.width - b.width; });
+      var pick = im.filter(function (i) { return i.width >= 200; })[0] || im[im.length - 1]; return pick ? pick.url : "";
+    }
+    function lic(m) { var l = m.license; return l ? (typeof l === "string" ? l : l.label || l.slug || "") : ""; }
+    function card(m) {
+      var by = m.user ? (m.user.displayName || m.user.username) : "";
+      var li = el("li", { class: "sfcard" }, [
+        el("img", { src: thumb(m), alt: "", loading: "lazy" }),
+        el("span", { class: "name", text: m.name || "Untitled" }),
+        el("span", { class: "sub", text: (by ? "by " + by : "") + (lic(m) ? " · " + lic(m) : "") + (m.faceCount ? " · " + Math.round(m.faceCount / 1000) + "k faces" : "") }),
+        el("div", { class: "btns" }, [
+          el("button", { class: "btn small go", type: "button", "data-sfimp": m.uid, text: "Import" }),
+          el("a", { class: "btn small", href: m.viewerUrl || ("https://sketchfab.com/3d-models/" + m.uid), target: "_blank", rel: "noopener", text: "View" })
+        ])
+      ]);
+      li._m = m; return li;
+    }
+    async function search(more2) {
+      if (busy) return; var v = q.value.trim(); if (!v && !more2) { toast("Type what you are looking for."); return; }
+      busy = true; go.disabled = true;
+      try {
+        var u = more2 && next ? next : API + "/search?type=models&downloadable=true&count=24&q=" + encodeURIComponent(v);
+        var r = await fetch(u, { credentials: "omit" }); if (!r.ok) throw new Error("HTTP " + r.status);
+        var d = await r.json(); if (!more2) list.textContent = "";
+        (d.results || []).forEach(function (m) { list.appendChild(card(m)); });
+        next = d.next || null; more.hidden = !next;
+        if (!list.children.length) list.appendChild(el("li", { class: "empty", text: "No downloadable models found. Try other words." }));
+      } catch (e) { toast("Could not reach Sketchfab. Check the internet connection and try again.", true); }
+      finally { busy = false; go.disabled = false; }
+    }
+    async function importModel(btn, m) {
+      var key = (load("sfToken") || "").trim();
+      if (!key) { $("#sfKeyFold").open = true; tok.focus(); toast("Add your Sketchfab key first. It is free: see the steps under Sketchfab key.", true); return; }
+      btn.disabled = true; btn.textContent = "Getting…";
+      var dl = null;
+      try {
+        var r = await fetch(API + "/models/" + m.uid + "/download", { headers: { Authorization: "Token " + key }, credentials: "omit" });
+        if (r.status === 401 || r.status === 403) throw new Error("key");
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        var d = await r.json(); dl = d.gltf || d.glb || d.source; if (!dl || !dl.url) throw new Error("none");
+        btn.textContent = "Downloading…";
+        var z = await fetch(dl.url, { credentials: "omit" }); if (!z.ok) throw new Error("HTTP " + z.status);
+        var blob = await z.blob(), base = (m.name || m.uid).replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || m.uid;
+        var arr = await expandZips([{ file: new File([blob], base + ".zip"), path: base + ".zip" }], 0);
+        if (!arr.length) throw new Error("empty");
+        addFiles(arr); addCredit(m);
+        toast("Imported " + (m.name || "the model") + ". Credit: " + creditLine(m));
+        btn.textContent = "Imported";
+      } catch (e) {
+        var msg = e && e.message || "";
+        btn.disabled = false; btn.textContent = "Import";
+        if (msg === "key") { $("#sfKeyFold").open = true; toast("Sketchfab did not accept the key. Copy it again from your Sketchfab settings.", true); }
+        else if (msg === "none") toast("Sketchfab has no download for this model.", true);
+        else if (dl && dl.url) { window.open(dl.url, "_blank", "noopener"); toast("The download opened in a new tab. When it finishes, use Choose files or a zip to add it.", true); addCredit(m); }
+        else toast("Could not download this model" + (/^HTTP/.test(msg) ? " (" + msg + ")" : "") + ". Try again in a minute.", true);
+      }
+    }
+    function creditLine(m) { var by = m.user ? (m.user.displayName || m.user.username) : "unknown"; return "“" + (m.name || "Untitled") + "” by " + by + " (" + (lic(m) || "see licence") + ") " + (m.viewerUrl || ""); }
+    function addCredit(m) {
+      var c = []; try { c = JSON.parse(load("sfCredits") || "[]"); } catch (e) {}
+      var line = creditLine(m); if (c.indexOf(line) < 0) c.unshift(line); store("sfCredits", JSON.stringify(c.slice(0, 50))); showCredits();
+    }
+    function showCredits() {
+      var c = []; try { c = JSON.parse(load("sfCredits") || "[]"); } catch (e) {}
+      $("#sfCredits").hidden = !c.length; $("#sfCreditText").value = c.join("\n");
+    }
+    go.addEventListener("click", function () { search(false); });
+    q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); search(false); } });
+    more.addEventListener("click", function () { search(true); });
+    list.addEventListener("click", function (e) { var b = e.target.closest("[data-sfimp]"); if (b) importModel(b, b.closest(".sfcard")._m); });
+    $("#sfCopy").addEventListener("click", function () {
+      var t = $("#sfCreditText"); t.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { toast("Credits copied."); }, function () { document.execCommand && document.execCommand("copy"); toast("Credits copied."); });
+    });
+    $("#sfClear").addEventListener("click", function () { store("sfCredits", "[]"); showCredits(); });
+    showCredits();
+  }
   /* import from a link: a Models Resource model page, or a direct link to a zip or model file */
   function wireLinkImport() {
     var q = $("#urlQ"), px = $("#urlProxy"), btn = $("#urlGo");
@@ -3299,7 +3963,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
   }
 
-  initViewer(); state.V = V; state.P = P; state.computeSkin = computeSkin; wireTapGestures(); wireSearch(); wireLinkImport(); wirePose(); wireCube(); wireGuides(); buildOrient(); wireSteps();
+  initViewer(); state.V = V; state.P = P; state.computeSkin = computeSkin; wireTapGestures(); wireMats(); wireParts(); wireSearch(); wireSketchfab(); wireLinkImport(); wirePose(); wireCube(); wireGuides(); buildOrient(); wireSteps();
   render(); showSelected();
   loadExample();
   try {
