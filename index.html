@@ -838,7 +838,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       </div>
     </section>
     <section class="sset" aria-labelledby="setCtl">
-      <h3 id="setCtl">Controls</h3>
+      <div class="ghead"><h3 id="setCtl">Controls</h3><button class="tip" id="ctlTip" type="button" aria-label="How the controls work" data-tip=""></button></div>
 
           <select id="ctlProfile" hidden aria-hidden="true" tabindex="-1">
               <option value="auto">Auto</option>
@@ -850,7 +850,6 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
           <div class="pills" data-pills="ctlProfile" role="group" aria-label="How you control the app">
             <button type="button" data-val="auto">Auto</button><button type="button" data-val="tablet">Touch</button><button type="button" data-val="pencil">Touch + Apple Pencil</button><button type="button" data-val="mouse">Mouse</button><button type="button" data-val="trackpad">Trackpad</button>
           </div>
-          <p class="hint" id="ctlHelp"></p>
           <div class="fl"><span>Pencil hand</span>
             <div class="pills" data-pills="hand">
               <button type="button" data-hand="right" aria-pressed="true">Right</button><button type="button" data-hand="left" aria-pressed="false">Left</button>
@@ -1316,7 +1315,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       var li = el("li", { class: "row mrow", role: "button", tabindex: "0", "data-mat": String(it.mats.indexOf(m)), "aria-selected": String(ME.sel === m), "aria-label": matLabel(m, i) });
       var th = el("div", { class: "thumb mth" }); th.appendChild(m.map ? texThumb(m.map, 56) : el("span", { style: "background:#" + (m.color ? m.color.getHexString() : "888") + ";width:28px;height:28px;border-radius:50%;padding:0" }));
       li.appendChild(th);
-      li.appendChild(el("div", { style: "min-width:0" }, [el("div", { class: "name", text: matLabel(m, i) }), el("div", { class: "path", text: (m.map && m.map.name ? m.map.name : m.map ? "Texture" : "No texture") + " · " + matMeshes(it, m).length + " part" + (matMeshes(it, m).length === 1 ? "" : "s") })]));
+      li.appendChild(el("div", { style: "min-width:0" }, [el("div", { class: "name", text: matLabel(m, i) }), el("div", { class: "path", text: (m.map && m.map.name ? m.map.name : m.map ? "Texture" : "No texture") + ", " + matMeshes(it, m).length + " part" + (matMeshes(it, m).length === 1 ? "" : "s") })]));
       li.appendChild(chips);
       ul.appendChild(li);
     });
@@ -1933,7 +1932,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     if (it.status === "error") { r.appendChild(el("span", { class: "e", text: it.error })); return; }
     if (!it.stats) { r.appendChild(el("span", { text: "Reading the model…" })); return; }
     var s = it.stats;
-    r.appendChild(el("span", { text: s.meshes + " mesh" + (s.meshes === 1 ? "" : "es") + " · " + fmtNum(s.verts) + " vertices · " + fmtNum(s.tris) + " triangles · " + s.mats + " material" + (s.mats === 1 ? "" : "s") + " · " + s.texs + " texture" + (s.texs === 1 ? "" : "s") + " · " + (s.bones ? s.bones + " bones · " : "") + s.clips + " animation clip" + (s.clips === 1 ? "" : "s") }));
+    var bits = [[s.meshes, "mesh", "meshes"], [s.tris, "triangle", "triangles"], [s.mats, "material", "materials"], [s.texs, "texture", "textures"], [s.bones, "bone", "bones"], [s.clips, "animation", "animations"]].filter(function (x) { return x[0]; }).map(function (x) { return fmtNum(x[0]) + " " + (x[0] === 1 ? x[1] : x[2]); });
+    r.appendChild(el("span", { text: bits.join(", ") || "Empty model" }));
     if (it.status === "done") r.appendChild(el("span", { class: "ok", text: fmtLabel() + " ready: " + fmtBytes(s.size) + "." }));
     if (it.mtl) r.appendChild(el("span", { text: "Materials from " + it.mtl + "." }));
     var ul = el("ul");
@@ -3573,7 +3573,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     c.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   }
   function renderCtl() {
-    $("#ctlProfile").value = ctl.profile; syncPills("ctlProfile"); $("#ctlHelp").textContent = PROFILES[ctl.profile].help + (ctl.profile === "auto" && P.sawPen ? " A pencil was detected." : "");
+    $("#ctlProfile").value = ctl.profile; syncPills("ctlProfile"); $("#ctlTip").setAttribute("data-tip", PROFILES[ctl.profile].help + (ctl.profile === "auto" && P.sawPen ? " A pencil was detected." : ""));
     [["Grab", ctlGrab(), "px"], ["Marker", ctlMarker(), "×"], ["Rotate", ctl.rotate, "×"], ["Zoom", ctl.zoom, "×"]].forEach(function (r) {
       var s = $("#ctl" + r[0]); s.value = r[1]; $("#ctl" + r[0] + "V").textContent = (r[0] === "Grab" ? Math.round(r[1]) : (+r[1]).toFixed(1)) + r[2];
     });
