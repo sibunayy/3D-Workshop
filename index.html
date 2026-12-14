@@ -359,7 +359,7 @@ body.dragging, body.dragging * { -webkit-user-select: none !important; user-sele
 .sfcard .name { font-weight: 700; font-size: 15px; line-height: 1.25; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sfcard .btns { display: grid; grid-template-columns: 1fr 44px; gap: 6px; }
 .sfcard .btn { min-height: 44px; padding: 0 10px; text-align: center; text-decoration: none; color: inherit; }
-.sfcard .btn.view { padding: 0; font-size: 18px; }
+.sfcard .btn.open { padding: 0; font-size: 18px; }
 /* file size sits on the picture like a strip of masking tape */
 .sfcard .size { position: absolute; left: 6px; bottom: 6px; padding: 4px 9px 4px 8px; background: var(--tape); color: var(--tape-ink); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .01em;
   clip-path: polygon(0 10%, 3% 0, 50% 6%, 97% 0, 100% 12%, 99% 88%, 100% 100%, 52% 94%, 4% 100%, 1% 90%); }
@@ -4244,7 +4244,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       });
     });
     function sizeText(n) { return n ? fmtBytes(n) : "Size not listed"; }
-    function shortNum(n) { n = Number(n); return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : fmtNum(n); }
+    function shortNum(n) { n = Number(n); return n >= 999500 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : fmtNum(n); }
     function shortLic(l) {
       l = String(l || ""); if (!/attribution|creative commons|^cc/i.test(l)) return l.replace(/ public domain$/i, "");
       if (/cc0|zero/i.test(l)) return "CC0";
@@ -4260,7 +4260,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
         el("span", { class: "meta" }, [m.by ? el("span", { text: "by " + m.by }) : null, facts ? el("span", { text: facts, title: m.lic || "" }) : null].filter(Boolean)),
         el("div", { class: "btns" }, [
           el("button", { class: "btn small", type: "button", "data-imp": "1", text: "Import", "aria-label": "Import " + m.name }),
-          el("a", { class: "btn small view", href: m.page, target: "_blank", rel: "noopener noreferrer", text: "\u2197", "aria-label": "Open " + m.name + " on " + SITES[m.site].name })
+          el("a", { class: "btn small open", href: m.page, target: "_blank", rel: "noopener noreferrer", text: "\u2197", "aria-label": "Open " + m.name + " on " + SITES[m.site].name })
         ])
       ]);
       li._m = m;
