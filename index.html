@@ -4227,7 +4227,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   function wireSearch() {
     var form = $("#sForm"), q = $("#sQ"), go = $("#sGo"), list = $("#sList"), more = $("#sMore"), note = $("#sNote"), pop = $("#keyPop");
     var cur = "sketchfab", next = null, lastQ = "", busy = false, token = 0, popFor = null, afterKey = null, keyFrom = null;
-    function say(t) { note.textContent = t || ""; }
+    function say(t) { note.textContent = t || ""; $("#sLive").textContent = ""; }
     function showKey(id, then) {
       var S = SITES[id]; popFor = id; afterKey = then || null; if (pop.hidden) keyFrom = document.activeElement;
       $("#keyTitle").textContent = S.keyName; $("#keyHelp").textContent = S.keyHelp; $("#keyGet").href = S.keyUrl; $("#keyIn").value = "";
