@@ -352,6 +352,7 @@ body.dragging, body.dragging * { -webkit-user-select: none !important; user-sele
 .tmr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .tmr .btn { text-decoration: none; color: inherit; }
 .sflist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0; padding: 0; list-style: none; }
+.sflist:empty { display: none; }
 .sfcard { display: grid; gap: 6px; align-content: start; background: var(--panel-2); border-radius: var(--r-ctl); padding: 6px 6px 8px; min-width: 0; }
 .sfcard .thumb { position: relative; }
 .sfcard img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: color-mix(in srgb, var(--mat) 55%, transparent); }
@@ -404,10 +405,10 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 .ghead h2, .ghead h3 { display: flex; align-items: center; gap: 2px; }
 .tipbox { position: fixed; z-index: 60; max-width: 280px; padding: 10px 12px; border-radius: 10px; background: var(--ink); color: var(--panel); font-size: 14px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.25); pointer-events: none; }
 .sbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 0; }
-.sites { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; margin: -2px 0 0; align-items: center; }
+.sites { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 0 4px; margin: -2px 0 0; align-items: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sites::-webkit-scrollbar { display: none; }
-.sites button { flex: none; min-height: 40px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sites button { flex: none; min-height: 40px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .sites button[aria-checked="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 .sites button.out::after { content: " \2197"; opacity: .7; }
 .sites .sep { flex: 1 0 100%; height: 0; border-top: 1px dashed var(--line); margin: 4px 0 2px; }
