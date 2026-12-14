@@ -114,6 +114,9 @@ p { margin: 0; }
 .btn { min-height: 48px; padding: 0 18px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--panel-2); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; touch-action: manipulation; }
 .btn:active { transform: translateY(1px); }
 .btn.go { background: var(--tape); border-color: var(--tape); color: var(--tape-ink); }
+.btn.ink { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.btn.link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
+.btn.link:hover { color: var(--ink); }
 .btn.quiet { background: transparent; }
 .btn.small { min-height: 44px; padding: 0 14px; font-size: 15px; }
 .btn[disabled] { opacity: 0.4; cursor: default; }
@@ -349,12 +352,17 @@ body.dragging, body.dragging * { -webkit-user-select: none !important; user-sele
 .tmr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .tmr .btn { text-decoration: none; color: inherit; }
 .sflist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0; padding: 0; list-style: none; }
-.sfcard { display: grid; gap: 4px; background: var(--panel-2); border-radius: var(--r-ctl); padding: 6px; min-width: 0; }
-.sfcard img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; background: #0003; }
-.sfcard .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sfcard .sub { font-size: 12px; opacity: .75; }
-.sfcard .btns { display: flex; gap: 6px; }
-.sfcard .btn { flex: 1; min-height: 44px; text-align: center; text-decoration: none; color: inherit; }
+.sfcard { display: grid; gap: 6px; align-content: start; background: var(--panel-2); border-radius: var(--r-ctl); padding: 6px 6px 8px; min-width: 0; }
+.sfcard .thumb { position: relative; }
+.sfcard img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: color-mix(in srgb, var(--mat) 55%, transparent); }
+.sfcard .name { font-weight: 700; font-size: 15px; line-height: 1.25; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfcard .btns { display: grid; grid-template-columns: 1fr 44px; gap: 6px; }
+.sfcard .btn { min-height: 44px; padding: 0 10px; text-align: center; text-decoration: none; color: inherit; }
+.sfcard .btn.view { padding: 0; font-size: 18px; }
+/* file size sits on the picture like a strip of masking tape */
+.sfcard .size { position: absolute; left: 6px; bottom: 6px; padding: 4px 9px 4px 8px; background: var(--tape); color: var(--tape-ink); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  clip-path: polygon(0 10%, 3% 0, 50% 6%, 97% 0, 100% 12%, 99% 88%, 100% 100%, 52% 94%, 4% 100%, 1% 90%); }
+.sfcard .size.wait, .sfcard .size.none { background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--ink); font-weight: 600; }
 #sfCreditText { width: 100%; font-size: 12px; }
 .linkbtn { border: 0; background: transparent; padding: 10px 2px; min-height: 44px; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .check input { width: 28px; height: 28px; }
@@ -399,16 +407,16 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 .sites { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; margin: -2px 0 0; align-items: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sites::-webkit-scrollbar { display: none; }
-.sites button { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sites button { flex: none; min-height: 40px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .sites button[aria-checked="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 .sites button.out::after { content: " \2197"; opacity: .7; }
-.sites .sep { flex: none; width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.sites .sep { flex: 1 0 100%; height: 0; border-top: 1px dashed var(--line); margin: 4px 0 2px; }
 .keypop { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-ctl); background: var(--panel-2); border: 1px solid var(--line); }
 .keypop .btn { text-decoration: none; color: inherit; }
 .keypop .btn.go { color: var(--tape-ink); }
 .snote { font-size: 14px; color: var(--muted); }
-.sfcard .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--muted); }
-.sfcard .meta .size { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sfcard .meta { display: grid; gap: 1px; padding: 0 2px; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.sfcard .meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tmrbox { display: grid; gap: 10px; }
 .incl { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--panel-2); font-size: 15px; }
 .incl b { font-size: 14px; }
@@ -490,7 +498,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
             <button class="btn go" id="btnFiles" type="button">Choose files or a zip</button>
             <button class="btn" id="btnFolder" type="button">Choose a folder</button>
           </div>
-          <button class="btn small quiet" id="btnExample" type="button">Load the example character</button>
+          <button class="btn link" id="btnExample" type="button">Load the example character</button>
           <button id="btnZip" type="button" hidden>Archive</button>
         </div>
         <input type="file" id="inFolder" webkitdirectory multiple hidden>
@@ -501,7 +509,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
           <div class="ghead"><h3>Search models</h3><button class="tip" type="button" aria-label="More info" data-tip="Only models you can download are shown. Check each licence before you share or sell your work. The credit for each imported model is saved in your export."></button></div>
           <form class="sbar" id="sForm" role="search">
             <input type="search" id="sQ" class="field" placeholder="Search Sketchfab" aria-label="Search for models" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="search">
-            <button class="btn go" id="sGo" type="submit">Search</button>
+            <button class="btn ink" id="sGo" type="submit">Search</button>
           </form>
           <div class="sites" id="sites" role="radiogroup" aria-label="Site to search">
             <button type="button" role="radio" data-site="sketchfab" aria-checked="true">Sketchfab</button>
@@ -1000,7 +1008,9 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     rebuildIndex();
     if (firstNew) selectItem(firstNew); else if (state.items.length && !state.selected) selectItem(state.items[0]);
     render();
-    toast("Added " + m + " model" + (m === 1 ? "" : "s") + " and " + t + " texture" + (t === 1 ? "" : "s") + (a ? ", " + a + " supporting file" + (a === 1 ? "" : "s") : "") + (skip ? ". Ignored " + skip + " other file" + (skip === 1 ? "" : "s") + "." : "."));
+    if (meta && meta.quiet) return;
+    var bits = [m + " model" + (m === 1 ? "" : "s")]; if (t) bits.push(t + " texture" + (t === 1 ? "" : "s")); if (a) bits.push(a + " supporting file" + (a === 1 ? "" : "s"));
+    toast("Added " + (bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0]) + (skip ? ". Ignored " + skip + " other file" + (skip === 1 ? "" : "s") + "." : "."));
   }
   async function fromInput(input) {
     var arr = Array.prototype.map.call(input.files, function (f) { return { file: f, path: f.webkitRelativePath || f.name }; });
@@ -1042,7 +1052,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       var glb = fflate.gunzipSync(u);
       clearAll(true);
-      addFiles([{ file: new File([glb], "example_character.glb", { type: "model/gltf-binary" }), path: "example/example_character.glb" }], { credit: EXAMPLE_CREDIT });
+      addFiles([{ file: new File([glb], "example_character.glb", { type: "model/gltf-binary" }), path: "example/example_character.glb" }], { credit: EXAMPLE_CREDIT, quiet: true });
       state.example = true; render();
     } catch (e) { toast("Could not load the example character."); }
   }
@@ -4231,20 +4241,27 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       });
     });
     function sizeText(n) { return n ? fmtBytes(n) : "Size not listed"; }
+    function shortNum(n) { n = Number(n); return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : fmtNum(n); }
+    function shortLic(l) {
+      l = String(l || ""); if (!/attribution|creative commons|^cc/i.test(l)) return l.replace(/ public domain$/i, "");
+      if (/cc0|zero/i.test(l)) return "CC0";
+      var t = ["BY"]; if (/non-?commercial|\bNC\b/i.test(l)) t.push("NC"); if (/share-?alike|\bSA\b/i.test(l)) t.push("SA"); if (/no-?deriv|\bND\b/i.test(l)) t.push("ND");
+      var v = (l.match(/\d\.\d/) || [""])[0]; return "CC " + t.join("-") + (v ? " " + v : "");
+    }
     function card(m) {
-      var size = el("span", { class: "size", text: m.size ? sizeText(m.size) : m.sizeLater ? "Checking size…" : sizeText(null) });
-      var bits = [m.by ? "by " + m.by : "", m.lic, m.tris ? fmtNum(m.tris) + " tris" : "", m.anim ? "animated" : ""].filter(Boolean).join(" · ");
+      var size = el("span", { class: "size" + (m.size ? "" : m.sizeLater ? " wait" : " none"), text: m.size ? sizeText(m.size) : m.sizeLater ? "Checking size…" : sizeText(null) });
+      var facts = [shortLic(m.lic), m.tris ? shortNum(m.tris) + " triangles" : "", m.anim ? "Animated" : ""].filter(Boolean).join(", ");
       var li = el("li", { class: "sfcard" }, [
-        el("img", { src: m.thumb, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }),
-        el("span", { class: "name", text: m.name }),
-        el("span", { class: "sub meta", text: bits }), size,
+        el("div", { class: "thumb" }, [el("img", { src: m.thumb, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }), size]),
+        el("span", { class: "name", text: m.name, title: m.name }),
+        el("span", { class: "meta" }, [m.by ? el("span", { text: "by " + m.by }) : null, facts ? el("span", { text: facts, title: m.lic || "" }) : null].filter(Boolean)),
         el("div", { class: "btns" }, [
-          el("button", { class: "btn small go", type: "button", "data-imp": "1", text: "Import", "aria-label": "Import " + m.name }),
-          el("a", { class: "btn small", href: m.page, target: "_blank", rel: "noopener noreferrer", text: "View", "aria-label": "View " + m.name + " on " + SITES[m.site].name })
+          el("button", { class: "btn small", type: "button", "data-imp": "1", text: "Import", "aria-label": "Import " + m.name }),
+          el("a", { class: "btn small view", href: m.page, target: "_blank", rel: "noopener noreferrer", text: "\u2197", "aria-label": "Open " + m.name + " on " + SITES[m.site].name })
         ])
       ]);
       li._m = m;
-      if (!m.size && m.sizeLater) m.sizeLater().then(function (n) { m.size = n; size.textContent = sizeText(n); }, function () { size.textContent = sizeText(null); });
+      if (!m.size && m.sizeLater) m.sizeLater().then(function (n) { m.size = n; size.textContent = sizeText(n); size.className = "size" + (n ? "" : " none"); }, function () { size.textContent = sizeText(null); size.className = "size none"; });
       return li;
     }
     async function run(more2) {
@@ -4269,7 +4286,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       try {
         var files = await SEARCH[m.site].get(m);
         if (!files.length) throw new Error("No 3D files in this download.");
-        addFiles(files, { credit: { title: m.name, author: m.by, licence: m.lic, url: m.page, site: SITES[m.site].name } });
+        addFiles(files, { credit: { title: m.name, author: m.by, licence: m.lic, url: m.page, site: SITES[m.site].name }, quiet: true });
         btn.textContent = "Added"; toast("Added " + m.name + ". Its credit goes with your export.");
       } catch (e) {
         btn.disabled = false; btn.textContent = "Import";
