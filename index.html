@@ -3907,6 +3907,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     if (bones || it.hasSkel) row(true, state.opts.pose ? "Pose: as shown now" : "Pose: rest pose");
     if (it.credit) row(true, "Credits: CREDITS.txt in the zip");
     box.appendChild(el("b", { text: "This " + FMT[f] + " file will include" })); box.appendChild(ul);
+    var al = $("#optAnim") && $("#optAnim").closest("label"); if (al) al.hidden = !(clips && C.anim);
   }
   function renderFmts() { document.querySelectorAll(".fmt").forEach(function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-fmt") === state.opts.fmt)); }); renderIncl(); }
   function fillPick() {
@@ -4215,7 +4216,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     function showKey(id, then) {
       var S = SITES[id]; popFor = id; afterKey = then || null;
       $("#keyTitle").textContent = S.keyName; $("#keyHelp").textContent = S.keyHelp; $("#keyGet").href = S.keyUrl; $("#keyIn").value = "";
-      pop.hidden = false; setTimeout(function () { $("#keyIn").focus(); }, 30);
+      pop.hidden = false;
+      setTimeout(function () { pop.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); $("#keyIn").focus({ preventScroll: true }); }, 30);
     }
     function hideKey() { pop.hidden = true; popFor = null; afterKey = null; }
     $("#keySave").addEventListener("click", function () {
@@ -4283,12 +4285,13 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       } finally { if (my === token) { busy = false; go.disabled = false; more.disabled = false; list.removeAttribute("aria-busy"); } }
     }
     async function imp(btn, m) {
-      btn.disabled = true; btn.textContent = "Getting…";
+      btn.disabled = true; btn.textContent = m.size ? "Getting " + fmtBytes(m.size) + "…" : "Getting…";
+      var hadExample = !!state.example;
       try {
         var files = await SEARCH[m.site].get(m);
         if (!files.length) throw new Error("No 3D files in this download.");
         addFiles(files, { credit: { title: m.name, author: m.by, licence: m.lic, url: m.page, site: SITES[m.site].name }, quiet: true });
-        btn.textContent = "Added"; toast("Added " + m.name + ". Its credit goes with your export.");
+        btn.textContent = "Added"; toast("Added " + m.name + (hadExample ? " in place of the example character" : "") + ". Its credit goes with your export.");
       } catch (e) {
         btn.disabled = false; btn.textContent = "Import";
         if (e.needKey || e.badKey) { if (e.badKey) toast(SITES[m.site].name + " didn't accept the key. Copy it again.", true); showKey(m.site, function () { imp(btn, m); }); }
