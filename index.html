@@ -214,10 +214,13 @@ input[type="range"]:disabled { opacity: 0.4; }
 
 /* export */
 .fmts { display: grid; gap: 8px; }
-.fmt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; text-align: left; padding: 12px 14px; border-radius: var(--r-ctl); border: 2px solid var(--line); background: var(--panel-2); cursor: pointer; min-height: 64px; }
+.fmt { display: grid; grid-template-columns: minmax(0, 1fr) 22px; gap: 3px 10px; text-align: left; padding: 10px 12px; border-radius: var(--r-ctl); border: 2px solid transparent; background: var(--panel-2); color: var(--ink); cursor: pointer; }
+.fmt:hover { border-color: var(--line); }
+.fgroup { margin: 6px 0 -2px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.fgroup:first-child { margin-top: 0; }
 .fmt b { font-size: 16px; } .fmt span { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
-.fmt[aria-checked="true"] { border-color: var(--mat); background: color-mix(in srgb, var(--mat) 10%, var(--panel-2)); }
-.fmt[aria-checked="true"]::after { content: "Selected"; grid-row: 1; grid-column: 2; font-size: 13px; font-weight: 700; color: var(--mat); align-self: center; }
+.fmt[aria-checked="true"] { border-color: var(--ink); background: var(--panel); }
+.fmt[aria-checked="true"]::after { content: "\2713"; content: "\2713" / ""; grid-row: 1; grid-column: 2; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--panel); font-size: 13px; font-weight: 800; line-height: 22px; text-align: center; align-self: center; }
 .keeps { display: flex; flex-wrap: wrap; gap: 4px; grid-column: 1 / -1; }
 .keeps i { font-style: normal; font-size: 12px; padding: 2px 8px; border-radius: var(--r-chip); background: var(--panel); color: var(--good); }
 .keeps i.no { color: var(--muted); text-decoration: line-through; }
@@ -426,7 +429,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 .incl li::before { content: "\2713"; color: var(--good); font-weight: 800; }
 .incl li.no { color: var(--muted); }
 .incl li.no::before { content: "\2715"; color: var(--muted); }
-.fmt .use { grid-column: 1 / -1; font-size: 13px; color: var(--ink); }
+.fmt .use { grid-column: 1 / -1; font-size: 13px; line-height: 1.35; color: var(--muted); }
 .settings { width: min(560px, calc(100vw - 24px)); max-height: min(86vh, 860px); max-height: min(86dvh, 860px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--ink); box-shadow: 0 24px 60px rgba(0,0,0,.35); overflow: hidden; }
 .settings[open] { display: flex; flex-direction: column; }
 .settings::backdrop { background: rgba(8, 14, 12, .45); }
@@ -3881,8 +3884,9 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   }
   /* ---------- Steps, export formats, chooser ---------- */
   function buildFmts() {
-    var box = $("#fmts");
-    Object.keys(FMT).forEach(function (k) {
+    var box = $("#fmts"), groups = { glb: "Apps, games and AR", stl: "3D printing and scans" };
+    ["glb", "gltf", "gltfx", "obj", "dae", "usdz", "stl", "3mf", "ply"].forEach(function (k) {
+      if (groups[k]) box.appendChild(el("div", { class: "fgroup", text: groups[k] }));
       var C = CAPS[k], keeps = el("div", { class: "keeps" });
       [["Textures", C.tex || C.col], ["Rig", C.rig], ["Animation", C.anim]].forEach(function (x) { var chip = el("i", { class: x[1] ? "" : "no", text: x[0] === "Textures" && !C.tex && C.col ? "Colours" : x[0] }); if (!x[1]) chip.appendChild(el("span", { class: "sr", text: " (not kept)" })); keeps.appendChild(chip); });
       var b = el("button", { class: "fmt", type: "button", role: "radio", "aria-checked": "false", "data-fmt": k }, [el("b", { text: FMT[k] }), el("span", { class: "use", text: C.use }), keeps]);
