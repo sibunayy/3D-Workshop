@@ -4322,7 +4322,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     }
     function openTmr() {
       var v = q.value.trim();
-      window.open(v ? "https://duckduckgo.com/?q=" + encodeURIComponent("site:models.spriters-resource.com " + v) : "https://models.spriters-resource.com/", "_blank", "noopener");
+      window.open(v ? "https://models.spriters-resource.com/browse/?name=" + encodeURIComponent(v) : "https://models.spriters-resource.com/", "_blank", "noopener");
     }
     form.addEventListener("submit", function (e) { e.preventDefault(); q.blur(); run(false); });
     more.addEventListener("click", function () { run(true); });
