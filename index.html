@@ -12,7 +12,7 @@
 #btnInput .ic { display: none; }
 #btnInput[data-mode="pen"] .ic-pen, #btnInput[data-mode="touch"] .ic-touch { display: inline-flex; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.pills button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 600; cursor: pointer; }
+.pills button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 600; cursor: pointer; }
 .pills button[aria-pressed="true"], .pills button[aria-checked="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 .subh { margin: 14px 0 4px; font-size: 15px; }
 .prow { grid-template-columns: auto minmax(0, 1fr); }
@@ -411,7 +411,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 .sites { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 0 4px; margin: -2px 0 0; align-items: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sites::-webkit-scrollbar { display: none; }
-.sites button { flex: none; min-height: 40px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sites button { flex: none; min-height: 44px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .sites button[aria-checked="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 .sites button.out::after { content: " \2197"; opacity: .7; }
 .sites .sep { flex: 1 0 100%; height: 0; border-top: 1px dashed var(--line); margin: 4px 0 2px; }
@@ -439,6 +439,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 .sset:last-child { border-bottom: 0; }
 .lrow { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; }
 .lrow .chip:empty { display: none; }
+.field, .sites button:not([aria-checked="true"]) { border-color: color-mix(in srgb, var(--muted) 70%, var(--line)); }
+.snote:empty { display: none; }
 .settings .fl > span { color: var(--ink); font-weight: 600; }
 .settings .fl .pills button { font-size: 16px; }
 @media (max-width: 620px) {
@@ -534,7 +536,8 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
             </div>
             <div class="btns"><a class="btn small" id="keyGet" target="_blank" rel="noopener">Get a free key</a><button class="btn small quiet" id="keyLater" type="button">Not now</button></div>
           </div>
-          <p class="snote" id="sNote" hidden></p>
+          <p class="snote" id="sNote" role="status" aria-live="polite"></p>
+          <span class="sr" id="sLive" aria-live="polite"></span>
           <ul class="sflist" id="sList" aria-label="Search results"></ul>
           <button class="btn small quiet" id="sMore" type="button" hidden>Show more</button>
           <div class="tmrbox" id="tmrBox" hidden>
@@ -853,7 +856,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
             <button type="button" data-val="auto">Auto</button><button type="button" data-val="tablet">Touch</button><button type="button" data-val="pencil">Touch + Apple Pencil</button><button type="button" data-val="mouse">Mouse</button><button type="button" data-val="trackpad">Trackpad</button>
           </div>
           <div class="fl"><span>Pencil hand</span>
-            <div class="pills" data-pills="hand">
+            <div class="pills" data-pills="hand" role="group" aria-label="Pencil hand">
               <button type="button" data-hand="right" aria-pressed="true">Right</button><button type="button" data-hand="left" aria-pressed="false">Left</button>
             </div>
           </div>
@@ -3893,6 +3896,10 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       [["Textures", C.tex || C.col], ["Rig", C.rig], ["Animation", C.anim]].forEach(function (x) { var chip = el("i", { class: x[1] ? "" : "no", text: x[0] === "Textures" && !C.tex && C.col ? "Colours" : x[0] }); if (!x[1]) chip.appendChild(el("span", { class: "sr", text: " (not kept)" })); keeps.appendChild(chip); });
       var b = el("button", { class: "fmt", type: "button", role: "radio", "aria-checked": "false", "data-fmt": k }, [el("b", { text: FMT[k] }), el("span", { class: "use", text: C.use }), keeps]);
       b.addEventListener("click", function () { var s = $("#optFmt"); s.value = k; s.dispatchEvent(new Event("change")); renderFmts(); });
+      b.addEventListener("keydown", function (e) {
+        var d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault();
+        var all = Array.prototype.slice.call(box.querySelectorAll(".fmt")), n = all[(all.indexOf(b) + d + all.length) % all.length]; n.click(); n.focus();
+      });
       box.appendChild(b);
     });
   }
@@ -3915,7 +3922,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     box.appendChild(el("b", { text: "This " + FMT[f] + " file will include" })); box.appendChild(ul);
     var al = $("#optAnim") && $("#optAnim").closest("label"); if (al) al.hidden = !(clips && C.anim);
   }
-  function renderFmts() { document.querySelectorAll(".fmt").forEach(function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-fmt") === state.opts.fmt)); }); renderIncl(); }
+  function renderFmts() { document.querySelectorAll(".fmt").forEach(function (b) { var on = b.getAttribute("data-fmt") === state.opts.fmt; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }); renderIncl(); }
   function fillPick() {
     var ms = $("#poseModel"); ms.textContent = "";
     if (!state.items.length) ms.appendChild(el("option", { value: "", text: "No models" }));
@@ -4095,6 +4102,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     document.querySelectorAll("[data-keychip]").forEach(function (c) { var on = !!siteKey(c.getAttribute("data-keychip")); c.textContent = on ? "Saved" : "Not set"; c.className = "chip" + (on ? " done" : ""); });
     document.querySelectorAll("[data-keyfor]").forEach(function (i) { if (document.activeElement !== i) i.value = siteKey(i.getAttribute("data-keyfor")); });
   }
+  function httpsOr(u, fb) { u = String(u || ""); return /^https:\/\//i.test(u) ? u : fb || ""; }
   function slug(n) { return String(n || "model").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "model"; }
   async function getJSON(u, h) { var r = await fetch(u, { headers: h || {}, credentials: "omit" }); if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; } return r.json(); }
   async function getBlob(u) { var r = await fetch(u, { credentials: "omit" }); if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }
@@ -4117,7 +4125,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   var SEARCH = {
     sketchfab: {
       async find(q, next) {
-        var d = await getJSON(next || "https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=24&q=" + encodeURIComponent(q));
+        var d = await getJSON(next && /^https:\/\/api\.sketchfab\.com\//.test(next) ? next : "https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=24&q=" + encodeURIComponent(q));
         return { next: d.next || null, list: (d.results || []).map(function (m) {
           var im = (m.thumbnails && m.thumbnails.images || []).slice().sort(function (a, b) { return a.width - b.width; }), th = im.filter(function (i) { return i.width >= 200; })[0] || im[im.length - 1];
           var ar = m.archives || {}, sz = (ar.gltf || ar.glb || {}).size, l = m.license, by = m.user ? (m.user.displayName || m.user.username) : "";
@@ -4127,7 +4135,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       },
       async get(m) {
         var key = siteKey("sketchfab"); if (!key) { var e0 = new Error("key"); e0.needKey = true; throw e0; }
-        var r = await fetch("https://api.sketchfab.com/v3/models/" + m.id + "/download", { headers: { Authorization: "Token " + key }, credentials: "omit" });
+        var r = await fetch("https://api.sketchfab.com/v3/models/" + encodeURIComponent(m.id) + "/download", { headers: { Authorization: "Token " + key }, credentials: "omit" });
         if (r.status === 401 || r.status === 403) { var e = new Error("key"); e.badKey = true; throw e; }
         if (!r.ok) throw new Error("HTTP " + r.status);
         var d = await r.json(), dl = d.gltf || d.glb; if (!dl || !dl.url) throw new Error("This model has no download.");
@@ -4177,6 +4185,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
           var f = res.gltf, inc = f.include || {}, size = f.size || 0; Object.keys(inc).forEach(function (k) { size += inc[k].size || 0; });
           return { url: f.url, include: inc, size: size };
         }));
+        var self = this; this.cache.get(id).catch(function () { self.cache.delete(id); });
         return this.cache.get(id);
       },
       async get(m) {
@@ -4217,15 +4226,18 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   }
   function wireSearch() {
     var form = $("#sForm"), q = $("#sQ"), go = $("#sGo"), list = $("#sList"), more = $("#sMore"), note = $("#sNote"), pop = $("#keyPop");
-    var cur = "sketchfab", next = null, lastQ = "", busy = false, token = 0, popFor = null, afterKey = null;
-    function say(t) { note.hidden = !t; note.textContent = t || ""; }
+    var cur = "sketchfab", next = null, lastQ = "", busy = false, token = 0, popFor = null, afterKey = null, keyFrom = null;
+    function say(t) { note.textContent = t || ""; }
     function showKey(id, then) {
-      var S = SITES[id]; popFor = id; afterKey = then || null;
+      var S = SITES[id]; popFor = id; afterKey = then || null; if (pop.hidden) keyFrom = document.activeElement;
       $("#keyTitle").textContent = S.keyName; $("#keyHelp").textContent = S.keyHelp; $("#keyGet").href = S.keyUrl; $("#keyIn").value = "";
       pop.hidden = false;
       setTimeout(function () { pop.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); $("#keyIn").focus({ preventScroll: true }); }, 30);
     }
-    function hideKey() { pop.hidden = true; popFor = null; afterKey = null; }
+    function hideKey() {
+      var back = pop.contains(document.activeElement) && keyFrom && document.contains(keyFrom) ? keyFrom : null;
+      pop.hidden = true; popFor = null; afterKey = null; keyFrom = null; if (back) back.focus();
+    }
     $("#keySave").addEventListener("click", function () {
       var v = $("#keyIn").value.trim(); if (!v) { $("#keyIn").focus(); return; }
       var id = popFor, then = afterKey; setSiteKey(id, v); hideKey(); toast(SITES[id].name + " key saved on this device."); if (then) then();
@@ -4233,7 +4245,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     $("#keyIn").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("#keySave").click(); } if (e.key === "Escape") hideKey(); });
     $("#keyLater").addEventListener("click", hideKey);
     function pick(id) {
-      cur = id; next = null; token++; hideKey();
+      cur = id; next = null; token++; hideKey(); busy = false; go.disabled = false; more.disabled = false; list.removeAttribute("aria-busy");
       document.querySelectorAll("#sites [data-site]").forEach(function (b) { var on = b.getAttribute("data-site") === id; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; });
       var out = !!SITES[id].out; $("#tmrBox").hidden = !out; list.hidden = out; more.hidden = true; say("");
       q.placeholder = "Search " + SITES[id].name; list.textContent = "";
@@ -4261,12 +4273,12 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       var size = el("span", { class: "size" + (m.size ? "" : m.sizeLater ? " wait" : " none"), text: m.size ? sizeText(m.size) : m.sizeLater ? "Checking size…" : sizeText(null) });
       var facts = [shortLic(m.lic), m.tris ? shortNum(m.tris) + " triangles" : "", m.anim ? "Animated" : ""].filter(Boolean).join(", ");
       var li = el("li", { class: "sfcard" }, [
-        el("div", { class: "thumb" }, [el("img", { src: m.thumb, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }), size]),
+        el("div", { class: "thumb" }, [el("img", { src: httpsOr(m.thumb), alt: "", loading: "lazy", referrerpolicy: "no-referrer" }), size]),
         el("span", { class: "name", text: m.name, title: m.name }),
         el("span", { class: "meta" }, [m.by ? el("span", { text: "by " + m.by }) : null, facts ? el("span", { text: facts, title: m.lic || "" }) : null].filter(Boolean)),
         el("div", { class: "btns" }, [
           el("button", { class: "btn small", type: "button", "data-imp": "1", text: "Import", "aria-label": "Import " + m.name }),
-          el("a", { class: "btn small open", href: m.page, target: "_blank", rel: "noopener noreferrer", text: "\u2197", "aria-label": "Open " + m.name + " on " + SITES[m.site].name })
+          el("a", { class: "btn small open", href: httpsOr(m.page, "https://" + ({ sketchfab: "sketchfab.com", polypizza: "poly.pizza", polyhaven: "polyhaven.com", icosa: "icosa.gallery" }[m.site] || "sketchfab.com") + "/"), target: "_blank", rel: "noopener noreferrer", text: "\u2197", "aria-label": "Open " + m.name + " on " + SITES[m.site].name })
         ])
       ]);
       li._m = m;
@@ -4284,6 +4296,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
         lastQ = v; next = r.next; r.list.forEach(function (m) { list.appendChild(card(m)); });
         more.hidden = next == null;
         say(list.children.length ? "" : "No downloadable models found. Try other words.");
+        if (list.children.length) $("#sLive").textContent = list.children.length + " models from " + S.name + (next != null ? ". More below." : ".");
       } catch (e) {
         if (my !== token) return;
         if (e.needKey || e.badKey) { say(e.badKey ? S.name + " didn't accept the key." : ""); showKey(id, function () { run(false); }); }
@@ -4291,15 +4304,16 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
       } finally { if (my === token) { busy = false; go.disabled = false; more.disabled = false; list.removeAttribute("aria-busy"); } }
     }
     async function imp(btn, m) {
-      btn.disabled = true; btn.textContent = m.size ? "Getting " + fmtBytes(m.size) + "…" : "Getting…";
+      function lab(t) { btn.textContent = t; btn.setAttribute("aria-label", t.replace(/…$/, "") + " " + m.name); }
+      btn.disabled = true; lab(m.size ? "Getting " + fmtBytes(m.size) + "…" : "Getting…");
       var hadExample = !!state.example;
       try {
         var files = await SEARCH[m.site].get(m);
         if (!files.length) throw new Error("No 3D files in this download.");
-        addFiles(files, { credit: { title: m.name, author: m.by, licence: m.lic, url: m.page, site: SITES[m.site].name }, quiet: true });
-        btn.textContent = "Added"; toast("Added " + m.name + (hadExample ? " in place of the example character" : "") + ". Its credit goes with your export.");
+        addFiles(files, { credit: { title: m.name, author: m.by, licence: m.lic, url: httpsOr(m.page), site: SITES[m.site].name }, quiet: true });
+        lab("Added"); toast("Added " + m.name + (hadExample ? " in place of the example character" : "") + ". Its credit goes with your export.");
       } catch (e) {
-        btn.disabled = false; btn.textContent = "Import";
+        btn.disabled = false; lab("Import");
         if (e.needKey || e.badKey) { if (e.badKey) toast(SITES[m.site].name + " didn't accept the key. Copy it again.", true); showKey(m.site, function () { imp(btn, m); }); }
         else if (/^This|^No 3D/.test(e.message || "")) toast(e.message, true);
         else if (m.fallback) { window.open(m.fallback, "_blank", "noopener"); toast("The site blocked a direct import, so the download opened in a new tab. Add it with Choose files.", true); }
