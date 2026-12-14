@@ -348,6 +348,14 @@ body.dragging, body.dragging * { -webkit-user-select: none !important; user-sele
 #step3[data-mode="guide"] #autoGroup { display: none; }
 .tmr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .tmr .btn { text-decoration: none; color: inherit; }
+.sflist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0; padding: 0; list-style: none; }
+.sfcard { display: grid; gap: 4px; background: var(--panel-2); border-radius: var(--r-ctl); padding: 6px; min-width: 0; }
+.sfcard img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; background: #0003; }
+.sfcard .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfcard .sub { font-size: 12px; opacity: .75; }
+.sfcard .btns { display: flex; gap: 6px; }
+.sfcard .btn { flex: 1; min-height: 44px; text-align: center; text-decoration: none; color: inherit; }
+#sfCreditText { width: 100%; font-size: 12px; }
 .linkbtn { border: 0; background: transparent; padding: 10px 2px; min-height: 44px; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .check input { width: 28px; height: 28px; }
 .step small { font-size: 12px; }
@@ -448,11 +456,32 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
 
         <div class="group" id="tmrGroup">
           <h3>Find models online</h3>
+          <h4 class="subh">Sketchfab</h4>
+          <div class="tmr">
+            <input type="search" id="sfQ" class="field" placeholder="Search Sketchfab, for example Link or crate" aria-label="Search Sketchfab" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="search">
+            <button class="btn" id="sfGo" type="button">Search</button>
+          </div>
+          <p class="hint">Shows models that can be downloaded. Import puts one straight into the app. Check each model's licence before you share or sell what you make with it.</p>
+          <ul class="sflist" id="sfList"></ul>
+          <button class="btn small quiet" id="sfMore" type="button" hidden>Show more</button>
+          <details class="fold" id="sfKeyFold">
+            <summary>Sketchfab key</summary>
+            <label class="fl" for="sfToken">Your API token
+              <input type="password" id="sfToken" class="field" placeholder="Paste your Sketchfab API token" autocapitalize="off" autocomplete="off" spellcheck="false">
+            </label>
+            <p class="hint">Sketchfab only lets signed-in people download. Make a free account at sketchfab.com, open Settings, then Password &amp; API, and copy the API token here. It is saved on this device only.</p>
+          </details>
+          <div id="sfCredits" hidden>
+            <h4 class="subh">Credits for imported models</h4>
+            <textarea id="sfCreditText" class="field" rows="3" readonly></textarea>
+            <div class="btns"><button class="btn small" id="sfCopy" type="button">Copy credits</button><button class="btn small quiet" id="sfClear" type="button">Clear</button></div>
+          </div>
+          <h4 class="subh">The Models Resource</h4>
           <div class="tmr">
             <input type="search" id="tmrQ" class="field" placeholder="Search The Models Resource" aria-label="Search The Models Resource" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="search">
             <a class="btn" id="tmrGo" href="https://models.spriters-resource.com/" target="_blank" rel="noopener">Search</a>
           </div>
-          <p class="hint" id="tmrHint">Opens The Models Resource in a new tab. Copy the address of a model page and paste it below, or tap Download there and then use Choose files or a zip. On iPad the zip is in Files, in Downloads.</p>
+          <p class="hint" id="tmrHint">Searches The Models Resource in a new tab. That site does not let other apps download its files directly. Copy the address of a model page and paste it below, or tap Download there and then use Choose files or a zip. On iPad the zip is in Files, in Downloads.</p>
           <h3>Import from a link</h3>
           <div class="tmr">
             <input type="url" id="urlQ" class="field" placeholder="Paste a model page or a .zip link" aria-label="Link to a model page or a file" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
@@ -3801,11 +3830,96 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
   }
   function wireSearch() {
     var q = $("#tmrQ"), go = $("#tmrGo");
-    function url() { var v = q.value.trim(); return v ? "https://models.spriters-resource.com/browse/?name=" + encodeURIComponent(v) : "https://models.spriters-resource.com/"; }
+    /* the site blocks search robots and has no public search address, so search it through DuckDuckGo */
+    function url() { var v = q.value.trim(); return v ? "https://duckduckgo.com/?q=" + encodeURIComponent("site:models.spriters-resource.com " + v) : "https://models.spriters-resource.com/"; }
     q.addEventListener("input", function () { go.href = url(); });
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go.href = url(); go.click(); } });
   }
 
+  /* --- Sketchfab: search downloadable models and import them with the person's own API token --- */
+  function wireSketchfab() {
+    var q = $("#sfQ"), go = $("#sfGo"), list = $("#sfList"), tok = $("#sfToken"), more = $("#sfMore"), next = null, busy = false;
+    var API = "https://api.sketchfab.com/v3";
+    tok.value = load("sfToken") || "";
+    tok.addEventListener("change", function () { var v = tok.value.trim(); store("sfToken", v); toast(v ? "Sketchfab key saved on this device." : "Sketchfab key removed."); });
+    function thumb(m) {
+      var im = (m.thumbnails && m.thumbnails.images || []).slice().sort(function (a, b) { return a.width - b.width; });
+      var pick = im.filter(function (i) { return i.width >= 200; })[0] || im[im.length - 1]; return pick ? pick.url : "";
+    }
+    function lic(m) { var l = m.license; return l ? (typeof l === "string" ? l : l.label || l.slug || "") : ""; }
+    function card(m) {
+      var by = m.user ? (m.user.displayName || m.user.username) : "";
+      var li = el("li", { class: "sfcard" }, [
+        el("img", { src: thumb(m), alt: "", loading: "lazy" }),
+        el("span", { class: "name", text: m.name || "Untitled" }),
+        el("span", { class: "sub", text: (by ? "by " + by : "") + (lic(m) ? " · " + lic(m) : "") + (m.faceCount ? " · " + Math.round(m.faceCount / 1000) + "k faces" : "") }),
+        el("div", { class: "btns" }, [
+          el("button", { class: "btn small go", type: "button", "data-sfimp": m.uid, text: "Import" }),
+          el("a", { class: "btn small", href: m.viewerUrl || ("https://sketchfab.com/3d-models/" + m.uid), target: "_blank", rel: "noopener", text: "View" })
+        ])
+      ]);
+      li._m = m; return li;
+    }
+    async function search(more2) {
+      if (busy) return; var v = q.value.trim(); if (!v && !more2) { toast("Type what you are looking for."); return; }
+      busy = true; go.disabled = true;
+      try {
+        var u = more2 && next ? next : API + "/search?type=models&downloadable=true&count=24&q=" + encodeURIComponent(v);
+        var r = await fetch(u, { credentials: "omit" }); if (!r.ok) throw new Error("HTTP " + r.status);
+        var d = await r.json(); if (!more2) list.textContent = "";
+        (d.results || []).forEach(function (m) { list.appendChild(card(m)); });
+        next = d.next || null; more.hidden = !next;
+        if (!list.children.length) list.appendChild(el("li", { class: "empty", text: "No downloadable models found. Try other words." }));
+      } catch (e) { toast("Could not reach Sketchfab. Check the internet connection and try again.", true); }
+      finally { busy = false; go.disabled = false; }
+    }
+    async function importModel(btn, m) {
+      var key = (load("sfToken") || "").trim();
+      if (!key) { $("#sfKeyFold").open = true; tok.focus(); toast("Add your Sketchfab key first. It is free: see the steps under Sketchfab key.", true); return; }
+      btn.disabled = true; btn.textContent = "Getting…";
+      var dl = null;
+      try {
+        var r = await fetch(API + "/models/" + m.uid + "/download", { headers: { Authorization: "Token " + key }, credentials: "omit" });
+        if (r.status === 401 || r.status === 403) throw new Error("key");
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        var d = await r.json(); dl = d.gltf || d.glb || d.source; if (!dl || !dl.url) throw new Error("none");
+        btn.textContent = "Downloading…";
+        var z = await fetch(dl.url, { credentials: "omit" }); if (!z.ok) throw new Error("HTTP " + z.status);
+        var blob = await z.blob(), base = (m.name || m.uid).replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || m.uid;
+        var arr = await expandZips([{ file: new File([blob], base + ".zip"), path: base + ".zip" }], 0);
+        if (!arr.length) throw new Error("empty");
+        addFiles(arr); addCredit(m);
+        toast("Imported " + (m.name || "the model") + ". Credit: " + creditLine(m));
+        btn.textContent = "Imported";
+      } catch (e) {
+        var msg = e && e.message || "";
+        btn.disabled = false; btn.textContent = "Import";
+        if (msg === "key") { $("#sfKeyFold").open = true; toast("Sketchfab did not accept the key. Copy it again from your Sketchfab settings.", true); }
+        else if (msg === "none") toast("Sketchfab has no download for this model.", true);
+        else if (dl && dl.url) { window.open(dl.url, "_blank", "noopener"); toast("The download opened in a new tab. When it finishes, use Choose files or a zip to add it.", true); addCredit(m); }
+        else toast("Could not download this model" + (/^HTTP/.test(msg) ? " (" + msg + ")" : "") + ". Try again in a minute.", true);
+      }
+    }
+    function creditLine(m) { var by = m.user ? (m.user.displayName || m.user.username) : "unknown"; return "“" + (m.name || "Untitled") + "” by " + by + " (" + (lic(m) || "see licence") + ") " + (m.viewerUrl || ""); }
+    function addCredit(m) {
+      var c = []; try { c = JSON.parse(load("sfCredits") || "[]"); } catch (e) {}
+      var line = creditLine(m); if (c.indexOf(line) < 0) c.unshift(line); store("sfCredits", JSON.stringify(c.slice(0, 50))); showCredits();
+    }
+    function showCredits() {
+      var c = []; try { c = JSON.parse(load("sfCredits") || "[]"); } catch (e) {}
+      $("#sfCredits").hidden = !c.length; $("#sfCreditText").value = c.join("\n");
+    }
+    go.addEventListener("click", function () { search(false); });
+    q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); search(false); } });
+    more.addEventListener("click", function () { search(true); });
+    list.addEventListener("click", function (e) { var b = e.target.closest("[data-sfimp]"); if (b) importModel(b, b.closest(".sfcard")._m); });
+    $("#sfCopy").addEventListener("click", function () {
+      var t = $("#sfCreditText"); t.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { toast("Credits copied."); }, function () { document.execCommand && document.execCommand("copy"); toast("Credits copied."); });
+    });
+    $("#sfClear").addEventListener("click", function () { store("sfCredits", "[]"); showCredits(); });
+    showCredits();
+  }
   /* import from a link: a Models Resource model page, or a direct link to a zip or model file */
   function wireLinkImport() {
     var q = $("#urlQ"), px = $("#urlProxy"), btn = $("#urlGo");
@@ -3849,7 +3963,7 @@ body:has(#toast:not([hidden])) .posehud { visibility: hidden; }
     q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
   }
 
-  initViewer(); state.V = V; state.P = P; state.computeSkin = computeSkin; wireTapGestures(); wireMats(); wireParts(); wireSearch(); wireLinkImport(); wirePose(); wireCube(); wireGuides(); buildOrient(); wireSteps();
+  initViewer(); state.V = V; state.P = P; state.computeSkin = computeSkin; wireTapGestures(); wireMats(); wireParts(); wireSearch(); wireSketchfab(); wireLinkImport(); wirePose(); wireCube(); wireGuides(); buildOrient(); wireSteps();
   render(); showSelected();
   loadExample();
   try {
